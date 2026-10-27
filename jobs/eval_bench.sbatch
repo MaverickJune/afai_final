@@ -8,7 +8,7 @@
 #SBATCH --output=logs/%x_%j.out
 # Benchmarks for ONE model on one H200: SGLang server (bf16, TP 1) + jobs/lib/eval/run_bench.py, inside the container.
 # usage: sbatch jobs/eval_bench.sbatch NAME [MODEL_DIR] [BENCHMARKS (comma list)] [LIMIT] [MAX_NEW_CAP]
-#   NAME base | sft_final | grpo_final resolve MODEL_DIR from jobs/configs/eval.sh (pass "" as MODEL_DIR);
+#   NAME base | sft_final | grpo_final | sft_grpo_final resolve MODEL_DIR from jobs/configs/eval.sh (pass "" as MODEL_DIR);
 #   any other NAME needs MODEL_DIR. e.g.  sbatch jobs/eval_bench.sbatch sft_final
 # Output: $EVAL_ROOT/bench/NAME/ (samples + summaries); summaries copied to experiments/eval/results/NAME/.
 # Resumable: submit the same command again; finished benchmarks are skipped, unfinished ones continue.
@@ -21,6 +21,7 @@ if [ -z "$MODEL_DIR" ]; then
         base) MODEL_DIR=$BASE_HF ;;
         sft_final) MODEL_DIR=$(ls -d "$SFT_RUN"/hf_ckpts/step_* | sort | tail -1) ;;
         grpo_final) MODEL_DIR=$(ls -d "$GRPO_RUN"/hf_ckpts/step_* | sort | tail -1) ;;
+        sft_grpo_final) MODEL_DIR=$(ls -d "$SFT_GRPO_RUN"/hf_ckpts/step_* | sort | tail -1) ;;
         *) echo "NAME $NAME needs MODEL_DIR"; exit 1 ;;
     esac
 fi

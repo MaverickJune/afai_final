@@ -14,10 +14,20 @@
 #   hf_ckpts/step_NNNNN/  10 weights-only bf16 HF checkpoints at log-spaced steps of the whole run
 #   ckpt/iter_NNNNNNN/    ONE full resumable Megatron checkpoint (near the job time limit, or at the end)
 # Resume: submit this same script again (it continues from ckpt/). STATUS says "done" or "needs_resume ...".
+# usage: sbatch jobs/grpo_openr1_30b.sbatch [CONFIG]   (default jobs/configs/grpo_openr1_idx3k0.sh, GRPO first;
+#        jobs/configs/sft_grpo_openr1_idx3k0.sh: SFT -> GRPO, from the SFT final checkpoint)
 set -euo pipefail
 source jobs/slime_common.sh
-source jobs/configs/grpo_openr1_idx3k0.sh
-echo "host: $(hostname)  start: $(date)  job: $SLURM_JOB_ID"
+GRPO_CONFIG=${1:-jobs/configs/grpo_openr1_idx3k0.sh}
+source "$GRPO_CONFIG"
+echo "host: $(hostname)  start: $(date)  job: $SLURM_JOB_ID  config: $GRPO_CONFIG  run: $GRPO_RUN"
+[ -f "$GRPO_DATA" ] || { echo "missing prompt data $GRPO_DATA (jobs/prep_openr1_grpo.sbatch)"; exit 1; }
+for kv in "${GRPO_ENV[@]}"; do   # initial weights, when the config sets them (default: the base model)
+    if [[ $kv == HF_CKPT=* || $kv == REF_LOAD=* ]]; then
+        [ -d "${kv#*=}" ] || { echo "missing initial weights: $kv"; exit 1; }
+        echo "initial weights: $kv"
+    fi
+done
 nvidia-smi --query-gpu=name,memory.total --format=csv
 
 mkdir -p "$GRPO_RUN"
@@ -27,7 +37,7 @@ fi
 JOB_END_EPOCH=${SLURM_JOB_END_TIME:-$(date -d "$(squeue -h -j "$SLURM_JOB_ID" -o %e)" +%s)}
 echo "job ends at $(date -d @"$JOB_END_EPOCH")"
 {
-    echo "job $SLURM_JOB_ID on $(hostname) $(nvidia-smi --query-gpu=name --format=csv,noheader | head -1) x8"
+    echo "job $SLURM_JOB_ID ($GRPO_CONFIG) on $(hostname) $(nvidia-smi --query-gpu=name --format=csv,noheader | head -1) x8"
     echo "  start $(date)  end limit $(date -d @"$JOB_END_EPOCH")  repo $(git rev-parse --short HEAD 2>/dev/null || echo unknown)"
 } >> "$GRPO_RUN/jobs.log"
 
