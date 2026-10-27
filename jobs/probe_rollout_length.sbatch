@@ -9,11 +9,13 @@
 # Response lengths of the SFT final model on the GRPO prompts, sampled like the GRPO rollouts (jobs/lib/eval/
 # rollout_length_probe.py): share cut off at 8192 vs 16384 tokens, and whether it writes on after <|im_end|> when only
 # <|endoftext|> stops generation. Result -> experiments/sft_grpo_openr1math_idx3k0/rollout_length_probe.json
-# usage: sbatch jobs/probe_rollout_length.sbatch [MODEL_DIR] [N]   (default: SFT step 976, 384 prompts)
+# usage: sbatch jobs/probe_rollout_length.sbatch [MODEL_DIR] [N] [N_STOP_CHECK]   (default: SFT step 976, 384, 32)
+#        SETTINGS="1.0:1.0 0.6:0.95" sbatch ...   temperature:top-p pairs, one server (default "1.0:1.0", the rollout's).
+#        Results: rollout_length_probe_t<T>_p<P>.json (first run, job 30923747: rollout_length_probe.json); samples on scratch.
 set -euo pipefail
 source jobs/slime_common.sh
 source jobs/configs/sft_grpo_openr1_idx3k0.sh
-MODEL_DIR=${1:-$INIT_HF}; N=${2:-384}
+MODEL_DIR=${1:-$INIT_HF}; N=${2:-384}; NSC=${3:-32}; SETTINGS=${SETTINGS:-1.0:1.0}
 BASE_HF=$SCR/models/Qwen3-30B-A3B-Base
 OUT_DIR=$SCR/eval/rollout_length_probe
 RESULT=experiments/sft_grpo_openr1math_idx3k0/rollout_length_probe.json
@@ -35,6 +37,11 @@ for i in $(seq 1 240); do
 done
 curl -sf "http://127.0.0.1:$PORT/health" >/dev/null || { echo "server not healthy after 20 min"; exit 1; }
 
-slime_exec python jobs/lib/eval/rollout_length_probe.py --server "http://127.0.0.1:$PORT" --tokenizer "$BASE_HF" \
-    --data "$GRPO_DATA" --n "$N" --out "$RESULT"
+for st in $SETTINGS; do
+    T=${st%%:*}; TP=${st##*:}
+    R=${RESULT%.json}_t${T}_p${TP}.json
+    slime_exec python jobs/lib/eval/rollout_length_probe.py --server "http://127.0.0.1:$PORT" --tokenizer "$BASE_HF" \
+        --data "$GRPO_DATA" --n "$N" --n-stop-check "$NSC" --temperature "$T" --top-p "$TP" --out "$R" \
+        --samples "$OUT_DIR/samples_t${T}_p${TP}_${SLURM_JOB_ID}.jsonl"
+done
 echo "end: $(date)"

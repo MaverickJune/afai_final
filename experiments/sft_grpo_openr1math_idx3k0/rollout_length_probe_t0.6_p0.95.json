@@ -1,0 +1,49 @@
+{
+ "n": 128,
+ "max_new": 16384,
+ "seed": 0,
+ "temperature": 0.6,
+ "top_p": 0.95,
+ "think_closed": 112,
+ "stopped_without_think_close": 0,
+ "mean_reward_stopped_closed": 0.4865,
+ "mean_reward_stopped_unclosed": null,
+ "length": {
+  "mean": 6543.234375,
+  "p50": 4553.0,
+  "p75": 9186.25,
+  "p90": 16384.0,
+  "p95": 16384.0,
+  "p99": 16384.0,
+  "max": 16384
+ },
+ "by_cap": {
+  "4096": {
+   "cut_off": 0.5859,
+   "mean_reward": 0.2344
+  },
+  "8192": {
+   "cut_off": 0.2891,
+   "mean_reward": 0.3516
+  },
+  "12288": {
+   "cut_off": 0.1875,
+   "mean_reward": 0.3906
+  },
+  "16384": {
+   "cut_off": 0.1328,
+   "mean_reward": 0.4219
+  }
+ },
+ "finish_length": 17,
+ "ended_with_im_end": 111,
+ "stop_check": {
+  "n": 0,
+  "has_im_end": 0,
+  "text_after_im_end": 0,
+  "mean_tokens_after_im_end": 0.0,
+  "examples_after_im_end": [],
+  "examples_before_im_end_tail": [],
+  "finish_length": 0
+ }
+}

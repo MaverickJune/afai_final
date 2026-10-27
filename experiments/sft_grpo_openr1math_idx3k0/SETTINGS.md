@@ -16,11 +16,29 @@ checkpoint scheme) is identical; see that file.
 |---|---|---|---|
 | Initial weights | base model | SFT `hf_ckpts/step_00976` (HF, SGLang) and its torch_dist conversion `$SCR/ckpt/sft_openr1math_idx3k1_qwen3_30b_a3b_base_step00976_torch_dist` (Megatron, `--ref-load`) | stage 2 of SFT → RL. Fresh optimizer state, step 0 (slime loads `--ref-load` into the actor when the run has no checkpoint of its own) |
 | KL reference model (coef 0, logged only) | base model | SFT step 976 | the model the stage starts from |
-| Max response length | 8192 | **16384** | the SFT model writes R1-length reasoning (SFT data: median 4.9k tokens, ~20% > 8192; SFT benchmarks: 3.9k tokens on MATH-500, 14k on AIME). Chosen so the cap rarely binds for the starting model, as 8192 does for the base model; measured by `jobs/probe_rollout_length.sbatch` (`rollout_length_probe.json`, this folder). Agreed with the co-author |
-| Stop tokens | checkpoint EOS only (`<\|endoftext\|>`) | `--rollout-stop-token-ids 151643 151645` (`<\|endoftext\|>`, `<\|im_end\|>`) | the SFT model ends its turn with `<\|im_end\|>`, which is not the checkpoint's EOS; without it, generation runs on into an invented next turn (graded and trained on). The base model ends with `<\|endoftext\|>` directly (smoke test), so the GRPO-first run is unaffected. Same stop set as the benchmarks |
+| Max response length | 8192 | **16384** | the SFT model writes R1-length reasoning (SFT data: median 4.9k tokens, ~20% > 8192; SFT benchmarks: 3.9k tokens on MATH-500, 14k on AIME). Chosen so the cap rarely binds for the starting model, as 8192 does for the base model. Agreed with the co-author. Measured on the GRPO prompts with the rollout sampling (see below): cut off at 8192 in 35–36%, at 16384 in 5–9% |
+| Stop tokens | checkpoint EOS only (`<\|endoftext\|>`) | `--rollout-stop-token-ids 151643 151645` (`<\|endoftext\|>`, `<\|im_end\|>`) | the SFT model ends its turn with `<\|im_end\|>`, which is not the checkpoint's EOS; without it, generation runs on into an invented next turn (graded and trained on): measured 29/32 responses, ~8.7k extra tokens on average. The base model ends with `<\|endoftext\|>` directly (smoke test), so the GRPO-first run is unaffected. Same stop set as the benchmarks |
 | Steps | 31,245 // 32 = 976 | same | |
 
 Longest possible sample: 2,072 prompt + 16,384 response = 18,456 tokens ≤ 20,480 tokens per GPU (`--max-tokens-per-gpu`).
+
+## Measured before the run (`jobs/probe_rollout_length.sbatch`, SFT step 976 on random GRPO prompts)
+
+Rollout sampling (temperature 1.0, top-p 1.0, stop at `<|endoftext|>`/`<|im_end|>`), max 16384 new tokens.
+`rollout_length_probe.json` (job 30923747, 384 prompts) and `rollout_length_probe_t1.0_p1.0.json` /
+`_t0.6_p0.95.json` (job 31012621, 128 prompts each; the second is the benchmark sampling, for comparison):
+
+| | 384 prompts, T 1.0 | 128 prompts, T 1.0 | 128 prompts, T 0.6 / top-p 0.95 |
+|---|---|---|---|
+| response tokens: mean / median / p90 | 7,349 / 5,884 / 16,107 | 6,884 / 5,638 / 13,688 | 6,543 / 4,553 / 16,384 |
+| cut off at 8192 (mean reward with that cap) | 35.9% (0.37) | 35.2% (0.32) | 28.9% (0.35) |
+| cut off at 16384 (mean reward with that cap) | 9.1% (0.48) | 4.7% (0.43) | 13.3% (0.42) |
+| stopped responses that closed `</think>` first | — | 122 / 122 | 111 / 111 |
+
+The turn structure is intact at the rollout temperature: every response that ended closed its reasoning first.
+With `<|endoftext|>` as the only stop (slime's default for this checkpoint), 29 of 32 responses ran on past
+`<|im_end|>` into an invented next turn (`</think>` + another solution, ~8.7k tokens on average): hence
+`--rollout-stop-token-ids 151643 151645`.
 
 ## How to run
 

@@ -1,0 +1,46 @@
+{
+ "n": 384,
+ "max_new": 16384,
+ "seed": 0,
+ "length": {
+  "mean": 7348.768229166667,
+  "p50": 5883.5,
+  "p75": 10708.0,
+  "p90": 16106.9,
+  "p95": 16384.0,
+  "p99": 16384.0,
+  "max": 16384
+ },
+ "by_cap": {
+  "4096": {
+   "cut_off": 0.6615,
+   "mean_reward": 0.1979
+  },
+  "8192": {
+   "cut_off": 0.3594,
+   "mean_reward": 0.3698
+  },
+  "12288": {
+   "cut_off": 0.2057,
+   "mean_reward": 0.4531
+  },
+  "16384": {
+   "cut_off": 0.0911,
+   "mean_reward": 0.4844
+  }
+ },
+ "finish_length": 35,
+ "ended_with_im_end": 348,
+ "stop_check": {
+  "n": 32,
+  "has_im_end": 29,
+  "text_after_im_end": 29,
+  "mean_tokens_after_im_end": 8696.137931034482,
+  "examples_after_im_end": [
+   "\n</think>\nTo solve the equation \\(9x + 2 = (y + 1)y\\) in integers, we start by rewriting it as:\n\n\\[9x = y^2 + y - 2\\]\n\nWe recognize that \\(9x\\) must be a perfect square, leading us to consider the quadratic equation in \\(y\\):\n\n\\[y^2 + y - 9x - 2 = 0\\]\n\nThe discriminant of this quadratic equation mus",
+   "\n</think>\n\nTo solve the given probability problems when rolling three dice, we can use the binomial probability formula and complementary probability as needed.\n\n### Part a: Exactly one die shows a 6\nUsing the binomial probability formula for exactly \\( k = 1 \\) success (rolling a 6) out of \\( n = 3",
+   "\n</think>\n\nLet the three-digit number be represented as \\(100a + 10b + c\\), where \\(a\\), \\(b\\), and \\(c\\) are digits with \\(a \\neq 0\\). According to the problem, the number is 12 times the sum of its digits. This gives us the equation:\n\n\\[\n100a + 10b + c = 12(a + b + c)\n\\]\n\nExpanding and simplifying"
+  ],
+  "finish_length": 23
+ }
+}
