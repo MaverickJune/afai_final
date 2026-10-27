@@ -7,10 +7,10 @@ and 976 (log-spaced, so early training is dense).
 
 Figures: `experiments/eval/figures/`. Numbers: `experiments/eval/results/`. Method details: `experiments/eval/PLAN.md`.
 
-**Status (Oct 19):** analyses 1–4 below are complete. Benchmarks are complete for the base model (math + MMLU +
-MMLU-Pro) and for the SFT model's math set. **SFT MMLU / MMLU-Pro is still running (job 30040147)**; it was interrupted
-twice by an unexplained scratch "Disk quota exceeded" error (scratch is at 16% of quota). GPQA needs a HuggingFace
-login. Nothing from the GRPO side exists yet.
+**Status (Oct 26):** analyses 1–5 below are complete, including SFT MMLU / MMLU-Pro (job 30040147, finished Oct 19
+after two resumes from an unexplained scratch "Disk quota exceeded" error). GPQA needs a HuggingFace login. Nothing
+from the GRPO side exists yet. Raw outputs behind these summaries (generations, per-tensor and per-expert tables) are
+copied from scratch to `experiments/eval/raw/sft/` (gitignored; `jobs/copy_sft_eval_outputs.sbatch`).
 
 ---
 
@@ -46,7 +46,8 @@ identical predictions; larger means the SFT model predicts differently. Three pr
   and math KL is largely saturated by step ~100. This matches the paper's observation that SFT drifts early.
 - **General text drifts later but further.** It lags math at first, overtakes it around step 211, and is still rising
   at the end (0.30 vs 0.22–0.25). SFT on math changes predictions on non-math text more than on math text. That fits
-  the "SFT replaces" view and the forgetting concern; benchmarks will show whether it costs accuracy.
+  the "SFT replaces" view and the forgetting concern. It does not cost accuracy, though: MMLU and MMLU-Pro rise after
+  SFT (section 5), so this drift does not show up as lost knowledge on those benchmarks.
 - Absolute size: 0.25 nats/token is a large shift. The SFT model is far more confident on R1-style reasoning, since
   that is what it was trained on.
 
@@ -157,8 +158,8 @@ interval over questions. pass@n = probability that at least one of the n samples
 | AIME 2024 | 30 × 16 | 16.7 ± 8.1% | **50.0 ± 13.5%** | 50.0 → 83.3% |
 | AIME 2026 | 30 × 16 | 10.8 ± 8.8% | **45.8 ± 13.6%** | 33.3 → 76.7% |
 | HMMT Feb 2026 | 33 × 16 | 5.1 ± 5.2% | **26.3 ± 13.2%** | 15.2 → 45.5% |
-| MMLU | 14,042 × 1 | 66.1 ± 0.8% | *running* | — |
-| MMLU-Pro | 12,032 × 1 | 53.0 ± 0.9% | *running* | — |
+| MMLU | 14,042 × 1 | 66.1 ± 0.8% | **84.2 ± 0.6%** | — |
+| MMLU-Pro | 12,032 × 1 | 53.0 ± 0.9% | **74.3 ± 0.8%** | — |
 
 Behaviour of the responses (base → SFT):
 
@@ -169,8 +170,8 @@ Behaviour of the responses (base → SFT):
 | AIME 2024 | 2,909 → 14,027 | 6.5 → 17.1% | 11.9 → 16.5% |
 | AIME 2026 | 2,429 → 13,813 | 4.2 → 17.3% | 12.7 → 17.1% |
 | HMMT Feb 2026 | 2,988 → 17,947 | 6.8 → 29.0% | 13.6 → 28.0% |
-| MMLU | 696 → *running* | 2.2% (base) | 13.0% (base) |
-| MMLU-Pro | 917 → *running* | 2.5% (base) | 15.9% (base) |
+| MMLU | 696 → 1,836 | 2.2 → 3.7% | 13.0 → 0.9% |
+| MMLU-Pro | 917 → 3,952 | 2.5 → 9.0% | 15.9 → 3.4% |
 
 **How to read it.**
 - **SFT strongly improves math on every benchmark**, far outside the confidence intervals: +16 points on MATH-500,
@@ -183,9 +184,12 @@ Behaviour of the responses (base → SFT):
 - **Responses get 4–6× longer**: R1-style long reasoning, learned from the SFT data. On the hard contests, 17–29% of
   SFT responses hit the 30k-token limit, and the no-answer rate is about the same size, consistent with cut-off
   responses never reaching a final answer. So the SFT scores on AIME/HMMT are slightly conservative.
-- **Base MMLU / MMLU-Pro come with high no-answer rates (13–16%).** The base model often does not put a letter in
-  `\boxed{}`, which counts as wrong. Part of any SFT-vs-base difference on these two benchmarks will be answer formatting,
-  not knowledge. Compare the no-answer rates before drawing a forgetting conclusion.
+- **No forgetting on out-of-domain knowledge: MMLU +18 and MMLU-Pro +21 points after math-only SFT.** Part of this
+  is answer formatting: the base model often does not put a letter in `\boxed{}` (no-answer 13–16%, counted as wrong),
+  the SFT model almost always does (1–3%). The gain survives that correction. Accuracy among responses that give an
+  answer is 75.9 → 84.9% (MMLU) and 63.0 → 76.9% (MMLU-Pro), so about half of the MMLU gain and two thirds of the
+  MMLU-Pro gain are not formatting. MMLU-Pro's per-subject numbers are in `results/sft_final/mmlu_pro.summary.json`
+  (`by_group`; math 91%, law 44%).
 - AIME/HMMT have only 30–33 questions, so their intervals are wide (±13 points). MATH-500 and GSM8K give the precise
   in-domain comparison.
 
@@ -202,7 +206,8 @@ Behaviour of the responses (base → SFT):
 4. Expert updates are distributed over all experts that math text uses. They are not localized to the most
    math-specialized experts; only general-text-only experts get smaller updates.
 5. Math accuracy rises sharply (MATH-500 75 → 91%, AIME 2026 11 → 46%), pass@16 rises too (33 → 77% on AIME 2026),
-   and responses become 4–6× longer. The out-of-domain check (MMLU / MMLU-Pro) is pending.
+   and responses become 4–6× longer. Out-of-domain knowledge does not degrade: MMLU 66 → 84%, MMLU-Pro 53 → 74%
+   (76 → 85% and 63 → 77% counting only responses that give an answer).
 
 ## 7. Limitations to state
 
@@ -210,6 +215,6 @@ Behaviour of the responses (base → SFT):
 - Analyses use probe text (teacher forcing), not the model's own generations.
 - Math affinity is measured with a small general-text probe.
 - Benchmarks: one sampling seed; small contests (30–33 questions) give wide intervals; 17–29% of SFT responses on the
-  hardest contests are cut off at 30k tokens; base-model MMLU scores include formatting failures.
+  hardest contests are cut off at 30k tokens; base-model MMLU scores include formatting failures (13–16% no answer).
 - Comparisons with GRPO (the main question) need the GRPO run. Every analysis here re-runs unchanged on it
   (`jobs/eval_*.sbatch grpo`), with the same checkpoint steps, so the curves will be directly comparable.

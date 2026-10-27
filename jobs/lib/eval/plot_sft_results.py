@@ -212,8 +212,8 @@ def fig_specialization_steps(res, out):
 def fig_bench(res, out):
     """Base vs SFT accuracy (avg@n, 95% CI over questions) on the benchmarks both models have finished."""
     import json
-    names = [("math500", "MATH-500"), ("gsm8k", "GSM8K"), ("aime24", "AIME 2024"), ("aime26", "AIME 2026"),
-             ("hmmt_feb26", "HMMT Feb 2026"), ("mmlu", "MMLU"), ("mmlu_pro", "MMLU-Pro")]
+    names = [("math500", "MATH-500"), ("gsm8k", "GSM8K"), ("aime24", "AIME\n2024"), ("aime26", "AIME\n2026"),
+             ("hmmt_feb26", "HMMT\nFeb 2026"), ("mmlu", "MMLU"), ("mmlu_pro", "MMLU-Pro")]
     load = lambda m, b: json.load(open(res / m / f"{b}.summary.json"))  # noqa: E731
     names = [(b, n) for b, n in names if (res / "base" / f"{b}.summary.json").exists()
              and (res / "sft_final" / f"{b}.summary.json").exists()]

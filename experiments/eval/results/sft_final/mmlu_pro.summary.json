@@ -1,0 +1,79 @@
+{
+ "bench": "mmlu_pro",
+ "model_dir": "/home/wb379/scratch_pi_lz484/wb379/runs/sft_openr1math_idx3k1_qwen3_30b_a3b_base/hf_ckpts/step_00976",
+ "n_questions": 12032,
+ "samples_per_question": 1,
+ "accuracy": 0.7426030585106383,
+ "ci95": 0.00781241429140003,
+ "pass@1": 0.7426030585106383,
+ "truncated_rate": 0.08951130319148937,
+ "no_answer_rate": 0.03399268617021277,
+ "grade_timeouts": 0,
+ "mean_response_tokens": 3952.059258643617,
+ "max_new_tokens": 16384,
+ "sampling": {
+  "temperature": 0.6,
+  "top_p": 0.95,
+  "top_k": -1
+ },
+ "limit": 0,
+ "by_group": {
+  "biology": {
+   "n": 717,
+   "accuracy": 0.8716875871687587
+  },
+  "business": {
+   "n": 789,
+   "accuracy": 0.7972116603295311
+  },
+  "chemistry": {
+   "n": 1132,
+   "accuracy": 0.7977031802120141
+  },
+  "computer science": {
+   "n": 410,
+   "accuracy": 0.7804878048780488
+  },
+  "economics": {
+   "n": 844,
+   "accuracy": 0.8199052132701422
+  },
+  "engineering": {
+   "n": 969,
+   "accuracy": 0.6326109391124871
+  },
+  "health": {
+   "n": 818,
+   "accuracy": 0.7212713936430318
+  },
+  "history": {
+   "n": 381,
+   "accuracy": 0.6115485564304461
+  },
+  "law": {
+   "n": 1101,
+   "accuracy": 0.444141689373297
+  },
+  "math": {
+   "n": 1351,
+   "accuracy": 0.9082161361954109
+  },
+  "other": {
+   "n": 924,
+   "accuracy": 0.6904761904761905
+  },
+  "philosophy": {
+   "n": 499,
+   "accuracy": 0.6372745490981964
+  },
+  "physics": {
+   "n": 1299,
+   "accuracy": 0.8283294842186297
+  },
+  "psychology": {
+   "n": 798,
+   "accuracy": 0.7293233082706767
+  }
+ },
+ "generation_minutes_this_job": 240.90261476437252
+}
