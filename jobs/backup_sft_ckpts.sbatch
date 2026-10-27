@@ -1,10 +1,13 @@
 #!/bin/bash
 #SBATCH --job-name=backup_sft_ckpts
-#SBATCH --partition=day
-#SBATCH -c 8
-#SBATCH --mem=16G
-#SBATCH -t 12:00:00
+#SBATCH --partition=devel
+#SBATCH -c 4
+#SBATCH --mem=4G
+#SBATCH -t 6:00:00
 #SBATCH --output=logs/%x_%j.out
+# devel starts within minutes (day estimated a 2.5-day wait for 8 CPU x 12 h, Oct 26); 6 h is devel's limit. Copy and
+# verify are I/O-bound (eval outputs: 491 MiB copied + verified in 3 s), so ~569 GB should take ~1-2 h. If the job
+# is cut off, resubmit: finished files are skipped. devel's per-user CPU cap blocks it while other devel jobs run.
 # Back up the SFT weights used by the analysis from scratch (purged after 30 days) to the group project space.
 # Copies only; never deletes or modifies the source. Safe to resubmit (files already copied are skipped).
 #   copied:  hf_ckpts/step_*/  the 10 weights-only bf16 HF checkpoints (~57 GB each, ~569 GB total). Every one is
