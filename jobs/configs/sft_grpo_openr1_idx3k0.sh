@@ -21,7 +21,9 @@ GRPO_RUN=${GRPO_RUN:-$SCR/runs/$GRPO_NAME}
 # Initial weights = the SFT run's final weights-only HF export. Megatron reads them through a torch_dist conversion
 # (jobs/convert_sft_final.sbatch), which is also the KL reference model (--ref-load; coefficient 0, logged only).
 # With an empty $GRPO_RUN/ckpt, slime loads --ref-load into the actor with no optimizer state and step 0.
-INIT_HF=$SFT_RUN/hf_ckpts/step_00976
+# Read from the sha256-verified project copy (jobs/backup_sft_ckpts.sbatch, job 30931148): the scratch original
+# (Oct 13) reaches the 30-day purge before the queued resume jobs start. Real path, since the container binds it.
+INIT_HF=/nfs/roberts/project/pi_lz484/$USER/$SFT_NAME/hf_ckpts/step_00976
 INIT_TORCH_DIST=$SCR/ckpt/${SFT_NAME}_step00976_torch_dist
 
 GRPO_ENV=(
