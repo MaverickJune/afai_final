@@ -15,7 +15,8 @@ source "$(dirname "${BASH_SOURCE[0]}")/sft_openr1_idx3k1.sh"   # SFT_RUN, SFT_NA
 
 GRPO_NAME=sft_grpo_openr1math_idx3k0_qwen3_30b_a3b_base
 GRPO_DATA_DIR=$SCR/data/openr1_math_grpo                       # = jobs/configs/grpo_openr1_idx3k0.sh
-GRPO_DATA=$GRPO_DATA_DIR/openr1_math_default_train_idx3k0_grpo.jsonl
+# Read from a sha256-identical copy in the (unpurged) repo dir, data/ (git-ignored); the scratch original is from Oct 26.
+GRPO_DATA=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)/data/openr1_math_grpo/openr1_math_default_train_idx3k0_grpo.jsonl
 GRPO_RUN=${GRPO_RUN:-$SCR/runs/$GRPO_NAME}
 
 # Initial weights = the SFT run's final weights-only HF export. Megatron reads them through a torch_dist conversion
@@ -24,7 +25,9 @@ GRPO_RUN=${GRPO_RUN:-$SCR/runs/$GRPO_NAME}
 # Read from the sha256-verified project copy (jobs/backup_sft_ckpts.sbatch, job 30931148): the scratch original
 # (Oct 13) reaches the 30-day purge before the queued resume jobs start. Real path, since the container binds it.
 INIT_HF=/nfs/roberts/project/pi_lz484/$USER/$SFT_NAME/hf_ckpts/step_00976
-INIT_TORCH_DIST=$SCR/ckpt/${SFT_NAME}_step00976_torch_dist
+# Rebuilt Nov 12 from the project copy (jobs/refresh_sft_torch_dist.sbatch, job 33200933: round trip bit-identical,
+# dry run PASS); the original ..._torch_dist (convert_sft_final, Oct 27) was near the scratch purge.
+INIT_TORCH_DIST=$SCR/ckpt/${SFT_NAME}_step00976_torch_dist_r2
 
 GRPO_ENV=(
     HF_CKPT="$INIT_HF"                    # SGLang's initial weights, tokenizer, and the HF export template
