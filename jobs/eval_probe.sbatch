@@ -2,7 +2,7 @@
 #SBATCH --job-name=eval_probe
 #SBATCH --partition=gpu_h200
 #SBATCH --gpus=1
-#SBATCH -c 8
+#SBATCH -c 6
 #SBATCH --mem=192G
 #SBATCH -t 8:00:00
 #SBATCH --array=0-4
@@ -26,7 +26,7 @@ activate_afai_env
 echo "host: $(hostname)  start: $(date)"
 nvidia-smi --query-gpu=name,memory.total --format=csv
 OUT=$EVAL_ROOT/probe/$NAME${REF_OVERRIDE:+_vs_$(basename "$REF_OVERRIDE")}
-python jobs/lib/eval/probe_analysis.py --ref "$REF" --tokenizer "$BASE_HF" --probe-dir "$BENCH_DIR/probes" \
+python jobs/lib/eval/probe_analysis.py --ref "$REF" --tokenizer "$TOKENIZER_HF" --probe-dir "$BENCH_DIR/probes" \
     --out "$OUT" --limit "$LIMIT" --shard "${SLURM_ARRAY_TASK_ID:-0}/${SLURM_ARRAY_TASK_COUNT:-1}" \
     $(printf -- '--ckpt %s ' "${CKPTS[@]}")
 R=experiments/eval/results/probe/$(basename "$OUT"); mkdir -p "$R"

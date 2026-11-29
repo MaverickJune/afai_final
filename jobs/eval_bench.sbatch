@@ -2,7 +2,7 @@
 #SBATCH --job-name=eval_bench
 #SBATCH --partition=gpu_h200
 #SBATCH --gpus=1
-#SBATCH -c 8
+#SBATCH -c 6
 #SBATCH --mem=128G
 #SBATCH -t 24:00:00
 #SBATCH --output=logs/%x_%j.out
@@ -19,7 +19,7 @@ NAME=$1; MODEL_DIR=${2:-}; BENCHES=${3:-}; LIMIT=${4:-0}; CAP=${5:-0}
 if [ -z "$MODEL_DIR" ]; then
     case $NAME in
         base) MODEL_DIR=$BASE_HF ;;
-        sft_final) MODEL_DIR=$(ls -d "$SFT_RUN"/hf_ckpts/step_* | sort | tail -1) ;;
+        sft_final) MODEL_DIR=$SFT_FINAL_HF ;;
         grpo_final) MODEL_DIR=$(ls -d "$GRPO_RUN"/hf_ckpts/step_* | sort | tail -1) ;;
         sft_grpo_final) MODEL_DIR=$(ls -d "$SFT_GRPO_RUN"/hf_ckpts/step_* | sort | tail -1) ;;
         *) echo "NAME $NAME needs MODEL_DIR"; exit 1 ;;
@@ -34,7 +34,7 @@ ls "$MODEL_DIR" | head -30
 
 PORT=$((30000 + SLURM_JOB_ID % 1000))
 # Tokenizer from the base model for every model (identical prompt tokens); weights from MODEL_DIR.
-slime_exec python -m sglang.launch_server --model-path "$MODEL_DIR" --tokenizer-path "$BASE_HF" \
+slime_exec python -m sglang.launch_server --model-path "$MODEL_DIR" --tokenizer-path "$TOKENIZER_HF" \
     --host 127.0.0.1 --port "$PORT" --tp-size 1 --mem-fraction-static 0.85 --random-seed 0 \
     > "$OUT/sglang_server_${SLURM_JOB_ID}.log" 2>&1 &
 SERVER_PID=$!
@@ -47,7 +47,7 @@ done
 curl -sf "http://127.0.0.1:$PORT/health" >/dev/null || { echo "server not healthy after 20 min"; exit 1; }
 grep -m1 "max_total_num_tokens" "$OUT/sglang_server_${SLURM_JOB_ID}.log" || true
 
-slime_exec python jobs/lib/eval/run_bench.py --server "http://127.0.0.1:$PORT" --tokenizer "$BASE_HF" \
+slime_exec python jobs/lib/eval/run_bench.py --server "http://127.0.0.1:$PORT" --tokenizer "$TOKENIZER_HF" \
     --model-dir "$MODEL_DIR" --bench-dir "$BENCH_DIR" --out "$OUT" --limit "$LIMIT" --max-new-cap "$CAP" \
     ${BENCHES:+--benchmarks "$BENCHES"}
 
