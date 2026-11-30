@@ -66,10 +66,16 @@ random sample of 32 prompts per step, so single steps are noisy: ±0.09 step-to-
   these prompts (`SETTINGS.md`; labels of MCQ rows are often not in the boxed format), so the run ends at about the
   reference-solution ceiling of the grader. The start value matches the pre-run probe of the SFT model on random
   GRPO prompts (0.43–0.48 with the 16k cap).
-- **The gain is not gradual.** The reward is flat at 0.47–0.51 for the first ~380 steps, then rises by ~7 points
-  between steps ~380 and ~450 and stays on a slower upward trend afterwards (Fig. 9). Of the saved checkpoints,
-  step 211 sits before the rise (0.487 ± 25-step window) and step 454 just after it (0.577), so **the pair
-  211 → 454 brackets the main behavioural change** of the run.
+- **The gain is not gradual.** The reward is flat at 0.47–0.51 for the first ~400 steps, then jumps: 0.505 in
+  steps 381–400 vs. 0.599 in steps 401–420, and the best single step-function fit to the whole curve splits it at
+  step 398 (0.493 before, 0.583 after). After the jump the trend is slow (+2 points over the remaining 570 steps).
+  The jump is not a change in the prompts: the share of multiple-choice prompts per step is 0.17–0.20 on both sides
+  of it (checked in the seeded shuffle order and in file order), prompt lengths are flat, and the hidden-state
+  drift metrics (KL to the SFT model, policy log-probs, entropy, response length, truncation) are all continuous
+  across step 400. A discrete behavioural switch that costs little KL, such as a change in how the final answer is
+  presented, would fit this pattern; the step-454 benchmark's no-answer rate vs. the SFT model (section 6) tests
+  that. Of the saved checkpoints, step 211 sits before the jump (0.487 in a ±25-step window) and step 454 after it
+  (0.577), so **the pair 211 → 454 brackets the main behavioural change** of the run.
 - **Where the gain comes from (Fig. 12):** the share of prompts the model gets right in all 8 samples rises from
   33% to 44%, and the share it gets wrong in all 8 falls from 40% to 28%. The share of "mixed" prompts (the only ones
   that produce a GRPO gradient) stays at 27–29% throughout. GRPO converts prompts from never-solved to
@@ -113,10 +119,53 @@ SFT step 976, checkpoints 1–454. The number to compare against: SFT step 454 v
 *To be filled (same job).* SFT reference at step 454: ~13–15% of expert choices changed, ~95% of it through the
 router's inputs, router weights alone 1–2%. Noise floor ~2.5%.
 
-## 4. Parameter change (`results/param_diff/sft_grpo/param_diff_modules.csv`)
+## 4. Parameter change (Fig. 13, `results/param_diff/sft_grpo/param_diff_modules.csv`)
 
-*To be filled when `eval_param_diff` finishes.* SFT reference at step 454: ~0.6–0.8% relative change, flat over
-depth for experts, router changing most in late layers.
+**What is measured.** As in `RESULTS_SFT.md` §3: for every weight matrix the relative change ‖W_ckpt − W_ref‖ / ‖W_ref‖
+(normalised Frobenius norm), reference = SFT step 976, in fp32; per (layer, module), experts pooled per layer. The
+tables below aggregate modules by a parameter-count-weighted RMS of these relative changes. The SFT column is the
+SFT stage measured against the base model at the same step, from the earlier analysis.
+
+**Size, at the same step (relative change, %):**
+
+| step | 5 | 10 | 21 | 46 | 98 | 211 | 454 | 976 |
+|---|---|---|---|---|---|---|---|---|
+| SFT (vs. base) | 0.001 | 0.007 | 0.045 | 0.161 | 0.325 | 0.504 | 0.686 | 0.759 |
+| GRPO (vs. SFT) | 0.002 | 0.003 | 0.005 | 0.008 | 0.014 | 0.024 | **0.043** | lost |
+
+| module, step 454 | SFT | GRPO | SFT / GRPO |
+|---|---|---|---|
+| expert MLPs (gate/up/down) | 0.689% | 0.042% | 16× |
+| attention q/k/v/o | 0.708% | 0.058% | 12× |
+| router | 0.722% | 0.073% | 10× |
+| embeddings | 0.246% | 0.018% | 14× |
+| LM head | 0.656% | 0.017% | **39×** |
+| norms | 0.355% | 0.032% | 11× |
+
+**How to read it.**
+- **GRPO moves the weights ~16× less than SFT did by the same step.** After 454 GRPO steps the model is 0.043%
+  away from the SFT model; SFT was that far from the base model after ~21 steps. In RMS-per-entry terms the GRPO
+  update is ~1.3×10⁻⁵ vs. SFT's ~2×10⁻⁴.
+- **Different time course.** SFT's change grows fast and saturates (0.16% at step 46, 0.69% at 454, 0.76% at 976).
+  GRPO's grows slowly and does not saturate: ×1.7–1.8 per log-spaced checkpoint (×2.15 steps), i.e. roughly
+  ∝ step^0.6–0.7, between a random walk (0.5) and a straight drift (1.0). Extrapolated to step 976 that is ~0.07%,
+  still ~10× below SFT.
+- **Where it writes is similar in shape, different in two places.** Like SFT, GRPO's expert-MLP change is flat across
+  depth (0.039–0.048% in every layer; slightly *lower* in the last five layers, 0.032–0.035%), and its router
+  change rises with depth (0.034% in layers 0–11 → 0.116% in layers 36–47, a 3.4× gradient vs. SFT's 2.7×). The
+  router is the module GRPO changes most, relative to its size (1.7× the experts' relative change; for SFT the
+  router and experts change equally). The LM head is the clearest contrast: SFT changed it as much as any other
+  matrix (0.66%, consistent with learning a new output format and vocabulary usage), GRPO barely touches it
+  (0.017%, 39× less, the smallest ratio-adjusted change of any module). Attention k/o in the last 12 layers are
+  slightly emphasised in both runs.
+- Updates are dense in both runs in the sense of the per-module norms; whether GRPO's are sparser *within* a layer
+  (Rajani et al.'s finding on dense models) is in section 5 (per-expert distribution).
+
+**Caveat.** The two stages use different learning rates: SFT peak 1×10⁻⁵ with warm-up and cosine decay (mean
+~6×10⁻⁶ over the run), GRPO constant 1×10⁻⁶. Part of the 10–16× size gap is the ~6–10× LR gap, which is the
+standard practice both stages follow (slime's and most published recipes use ~1e-6 for GRPO and ~1e-5 for SFT),
+not a controlled variable. The *shape* comparisons (depth profile, module ratios, growth law) do not depend on
+the LR scale; the magnitude comparison should be read as "SFT-as-practised vs. GRPO-as-practised".
 
 ## 5. Expert specialization (`results/specialization/specialization_sft_grpo.csv`)
 
