@@ -36,7 +36,7 @@ mapfile -t META < <(find "$SFT_RUN" -maxdepth 1 -type f -printf '%f\n' | sort)
 
 # Space: bytes still to copy vs. free group project quota (getquota data can be up to a day old, hence the margin).
 need=$(( $(du -sb "$SFT_RUN/hf_ckpts" | cut -f1) - $( [ -d "$DEST/hf_ckpts" ] && du -sb "$DEST/hf_ckpts" | cut -f1 || echo 0) ))
-free_gib=$(getquota 2>/dev/null | awk '$1 == "project" && $2 == "GRP" {print $4 - $3; exit}') || true
+free_gib=$(getquota 2>/dev/null | awk '$1 ~ /(^|:)project$/ && $2 == "GRP" {print $4 - $3; exit}') || true
 [ -n "$free_gib" ] || { echo "could not read the project quota from getquota; not copying"; exit 1; }
 echo "to copy: $(( need / 1024**3 )) GiB   project quota free: $free_gib GiB   margin: $MARGIN_GB GiB"
 if [ $(( need / 1024**3 + MARGIN_GB )) -gt "${free_gib%.*}" ]; then
