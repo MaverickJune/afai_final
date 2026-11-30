@@ -267,16 +267,54 @@ Over training (GRPO): Gini 0.50 → 0.48 (step 21) → 0.45 (98) → 0.43 (454),
 
 ---
 
-## 7. Limitations to state
+## 7. Summary of the GRPO stage (as facts, for your own write-up)
+
+All "at step 454" comparisons are GRPO-on-SFT (vs. the SFT model) against SFT (vs. the base model) at the same
+optimizer step; the SFT stage's final values (step 976) are in `RESULTS_SFT.md` §6.
+
+1. **Behaviour.** One epoch of GRPO raises accuracy on new OpenR1 prompts from 0.475 to 0.598 (+12 points), with
+   most of the gain in a jump around step 400 that is not explained by the prompt mix. It converts prompts from
+   never-solved (40% → 28% of prompts) to always-solved (33% → 44%), leaves response length unchanged (~6.9k
+   tokens; SFT had made responses 4–6× longer), halves the truncation rate, and lowers entropy by 15%, mostly after
+   step 700.
+2. **Output drift.** On probe text, GRPO's KL from its starting model at step 454 is 0.008 (held-out math), 0.013
+   (MATH-500) and 0.003 (general text): 20–90× below SFT's at the same step, and where SFT was after ~10 steps. It is
+   math-specific; SFT's drift was largest on general text.
+3. **Routing.** GRPO changes ~1 expert choice in 100 above the noise floor on math text (3.2% vs. a 2.3% floor) and
+   ~1 in 300 on general text; SFT changed 1 in 7. In both runs ≥ 95% of the routing change comes through the hidden
+   states, not the router weights (GRPO: router weights alone 0.04–0.14%). Expert load is untouched by GRPO.
+4. **Weights.** GRPO's relative weight change at step 454 is 0.043%, 16× below SFT's 0.69% at the same step and
+   equal to SFT at step ~21. It grows as a power law (~step^0.6–0.7) without saturating; SFT's saturates by step ~200.
+   Depth profile is the same shape in both (experts flat, router rising ~3× toward the last layers, late-layer
+   attention k/o slightly emphasised); the LM head is the exception (SFT 0.66%, GRPO 0.017%, 39× less). Caveat: the
+   learning rates differ by ~6–10× (standard practice for each method), which accounts for part of the magnitude gap
+   but not for the shape or the LR-independent behavioural/drift contrasts.
+5. **Experts.** Neither stage localizes its updates to math-specialized experts (top-10% math experts get 11% of the
+   update energy in both; rank correlation +0.34/+0.35, driven by rarely-used general-text experts receiving less).
+   GRPO's updates are more unequal across experts at the same step (Gini 0.43 vs. 0.20), matching SFT's inequality at
+   the step where SFT had the same update magnitude (~21–46).
+6. **Benchmarks** (section 6): pending the step-454 evaluation.
+
+Reading 1–5 together: on this MoE, GRPO after SFT behaves as "amplify" in every measurement (large accuracy gain,
+tiny and domain-confined changes to predictions, routing and weights), and SFT as "replace" (large, non-domain-
+specific changes). The two stages write to the same places in the network (same depth profiles, same expert
+distribution) but with a ~10–20× difference in amplitude and with GRPO leaving the output head and the routing
+alone.
+
+## 8. Limitations to state
 
 - The final checkpoint (step 976) was lost; the last analysable model is step 454 (47% of the epoch, after the main
   reward rise but before the late entropy drop and the second half of the KL growth). All checkpoint results are
   therefore lower bounds on the full stage's effect; the training curves cover the full run.
 - The training reward is measured on 32 new prompts per step at temperature 1.0 with a 16k cap; it is an
   in-distribution number, not a benchmark.
-- One run, one seed; GRPO's inherent step-to-step noise is ±0.09 in reward.
+- One run, one seed; GRPO's inherent step-to-step noise is ±0.09 in reward. Routing differences below ~2.5% are
+  noise; GRPO's routing change sits only ~1 point above that floor.
 - The KL logged during training is on the policy's own samples and includes a ~0.0012 nats/token train/inference
-  mismatch floor; probe-text KL (section 2) is the comparable quantity to the SFT stage.
+  mismatch floor; the probe-text KL (section 2) is the comparable quantity to the SFT stage, and its GRPO values
+  at steps ≤ 46 are at the bf16 perturbation floor (0.001–0.002).
+- Learning rates differ between the stages (SFT peak 1e-5 cosine, GRPO constant 1e-6), as is standard for each
+  method; magnitude comparisons of weight change are "as practised", not LR-controlled.
 - The GRPO-first run (base → GRPO) and the GRPO → SFT ordering of the proposal were not run; the comparison here is
   SFT (stage 1) vs. GRPO-on-SFT (stage 2), i.e. the two stages of the SFT → RL pipeline on the same model family and
-  disjoint thirds of the same data.
+  disjoint thirds of the same data. GPQA was not run (gated dataset).

@@ -115,7 +115,8 @@ def fig_kl_routing(res, out):
     log_x(ax)
     ax.set_ylabel("KL(reference ‖ checkpoint), nats/token (log)")
     ax.set_title("Output drift on probe text: SFT (solid) vs. GRPO (dashed)")
-    ax.legend(fontsize=7, ncol=2, loc="lower right")
+    ax.set_ylim(5e-4, 0.6)
+    ax.legend(fontsize=7, ncol=2, loc="upper left")
     ax = axes[1]
     for k, name, c, _ in RUNS:
         d = pd.read_csv(rts[k])
@@ -140,24 +141,29 @@ def fig_specialization(res, out):
     paths = {k: res / f"specialization/specialization_{k}.csv" for k, *_ in RUNS}
     if not all(p.exists() for p in paths.values()):
         return print("skip fig15: specialization missing")
-    fig, axes = plt.subplots(1, 2, figsize=(11, 3.9))
+    fig, axes = plt.subplots(1, 3, figsize=(15.5, 3.9))
     for k, name, c, _ in RUNS:
         d = pd.read_csv(paths[k])
         d["step"] = d["ckpt"].map(step_of)
         g = d.groupby("step").mean(numeric_only=True)
-        g = g[g.index >= 46]
+        g = g[g.index >= 5]
         for ax, col, lab in [(axes[0], "spearman", "rank corr(math affinity, update size)"),
-                             (axes[1], "top10_share", "share of update energy in top-10% math experts")]:
+                             (axes[1], "top10_share", "share of update energy in top-10% math experts"),
+                             (axes[2], "gini", "Gini of update energy over the 128 experts")]:
             if col in g:
                 ax.plot(g.index, g[col], "-", marker="o", ms=5, lw=1.8, color=c, label=name)
                 ax.set_ylabel(lab)
     axes[1].axhline(0.10, color=MUTED, ls="--", lw=1)
-    axes[1].text(50, 0.102, "no preference (10%)", fontsize=8, color=MUTED)
+    axes[1].text(5, 0.1005, "no preference (10%)", fontsize=8, color=MUTED)
     for ax in axes:
         log_x(ax)
         ax.legend(fontsize=8)
-    axes[0].set_title("Are updates localized to math experts?")
-    axes[1].set_title("Update energy in the most math-specialized experts")
+    axes[0].set_ylim(0, None)
+    axes[1].set_ylim(0.09, None)
+    axes[2].set_ylim(0, None)
+    axes[0].set_title("Localized to math experts?")
+    axes[1].set_title("Energy in top-10% math experts")
+    axes[2].set_title("Inequality across experts")
     fig.savefig(out / "fig15_specialization_sft_vs_grpo.png")
     plt.close(fig)
     print("fig15 written")
