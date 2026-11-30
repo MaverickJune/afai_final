@@ -154,25 +154,65 @@ Steps & Reward & Response tokens & Cut off at 16k & KL to SFT & Entropy & All 8 
 %-------------------------------------------------------------------------------
 \subsection{Benchmarks: SFT step 976 vs.\ SFT $\to$ GRPO step 454}
 
-\todo{Pending: job 35112688 (1 H200, queued; estimated start Nov 30 early morning). Fills the table below and Fig.~16.}
+\includegraphics[width=\linewidth]{fig16_benchmarks_sft_vs_grpo.png}
+{\small\textbf{Fig.~16.} Left: accuracy (avg@$n$) of the base model, the SFT model and the GRPO model (step 454, the last saved checkpoint).
+Right: share of responses with no \texttt{\textbackslash boxed\{\}} answer, which the grader counts as wrong, for the SFT and GRPO models.}
 
 \begin{center}
 \footnotesize
 \begin{tabular}{@{}lccccc@{}}
 \toprule
-Benchmark & Questions $\times$ samples & Base & SFT (step 976) & SFT $\to$ GRPO (step 454) & pass@$n$ SFT $\to$ GRPO \\
+Benchmark & Base & SFT (step 976) & SFT $\to$ GRPO (step 454) & GRPO $-$ SFT & pass@$n$ SFT $\to$ GRPO \\
 \midrule
-MATH-500      & 500 $\times$ 4    & 75.4 $\pm$ 3.0 & 91.3 $\pm$ 2.1  & \todo{--} & 95.6 $\to$ \todo{--} \\
-GSM8K         & 1,319 $\times$ 1  & 86.9 $\pm$ 1.8 & 94.2 $\pm$ 1.3  & \todo{--} & -- \\
-AIME 2024     & 30 $\times$ 16    & 16.7 $\pm$ 8.1 & 50.0 $\pm$ 13.5 & \todo{--} & 83.3 $\to$ \todo{--} \\
-AIME 2026     & 30 $\times$ 16    & 10.8 $\pm$ 8.8 & 45.8 $\pm$ 13.6 & \todo{--} & 76.7 $\to$ \todo{--} \\
-HMMT Feb 2026 & 33 $\times$ 16    & 5.1 $\pm$ 5.2  & 26.3 $\pm$ 13.2 & \todo{--} & 45.5 $\to$ \todo{--} \\
-MMLU          & 14,042 $\times$ 1 & 66.1 $\pm$ 0.8 & 84.2 $\pm$ 0.6  & \todo{--} & -- \\
-MMLU-Pro      & 12,032 $\times$ 1 & 53.0 $\pm$ 0.9 & 74.3 $\pm$ 0.8  & \todo{--} & -- \\
+MATH-500      & 75.4 $\pm$ 3.0 & 91.3 $\pm$ 2.1  & \textbf{91.5 $\pm$ 2.0} & $+0.2 \pm 2.9$ & pass@4: 95.6 $\to$ 96.6 \\
+GSM8K         & 86.9 $\pm$ 1.8 & 94.2 $\pm$ 1.3  & \textbf{95.4 $\pm$ 1.1} & $+1.2 \pm 1.7$ & -- \\
+AIME 2024     & 16.7 $\pm$ 8.1 & 50.0 $\pm$ 13.5 & \textbf{52.9 $\pm$ 13.3} & $+2.9 \pm 19.0$ & pass@16: 83.3 $\to$ 83.3 \\
+AIME 2026     & 10.8 $\pm$ 8.8 & 45.8 $\pm$ 13.6 & \textbf{51.2 $\pm$ 13.9} & $+5.4 \pm 19.4$ & pass@16: 76.7 $\to$ 83.3 \\
+HMMT Feb 2026 & 5.1 $\pm$ 5.2  & 26.3 $\pm$ 13.2 & \textbf{27.7 $\pm$ 13.7} & $+1.3 \pm 19.0$ & pass@16: 45.5 $\to$ 54.5 \\
+MMLU          & 66.1 $\pm$ 0.8 & \textbf{84.2 $\pm$ 0.6}  & 82.9 $\pm$ 0.6 & $-1.4 \pm 0.9$ & -- \\
+MMLU-Pro      & 53.0 $\pm$ 0.9 & \textbf{74.3 $\pm$ 0.8}  & 71.6 $\pm$ 0.8 & $-2.6 \pm 1.1$ & -- \\
 \bottomrule
 \end{tabular}\\[2pt]
-{\small Accuracy in \%. The GRPO model evaluated is step 454 (the last saved checkpoint), not the end of the epoch.}
+{\small Accuracy in \%, 95\% CI over questions (MATH-500: 500 questions $\times$ 4 samples; GSM8K 1,319 $\times$ 1; AIME 30 $\times$ 16; HMMT 33 $\times$ 16; MMLU 14,042 $\times$ 1; MMLU-Pro 12,032 $\times$ 1); same protocol as the SFT report (temperature 0.6, top-p 0.95, up to 30k tokens; 16k for GSM8K/MMLU).
+The GRPO model is step 454 (47\% of the epoch), not the end of the run.}
 \end{center}
+
+\begin{center}
+\footnotesize
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+SFT $\to$ GRPO & mean response tokens & hit the token limit (\%) & no boxed answer (\%) & accuracy among answered (\%) \\
+\midrule
+MATH-500      & 3,909 $\to$ 3,725   & 2.5 $\to$ 2.2   & 2.1 $\to$ 1.7   & 93.4 $\to$ 93.1 \\
+GSM8K         & 1,326 $\to$ 1,384   & 1.2 $\to$ 1.1   & 1.1 $\to$ 0.7   & 95.2 $\to$ 96.0 \\
+AIME 2024     & 14,027 $\to$ 12,063 & 17.1 $\to$ 10.6 & 16.5 $\to$ 9.6  & 59.9 $\to$ 58.5 \\
+AIME 2026     & 13,813 $\to$ 12,012 & 17.3 $\to$ 12.9 & 17.1 $\to$ 12.5 & 55.3 $\to$ 58.6 \\
+HMMT Feb 2026 & 17,947 $\to$ 15,500 & 29.0 $\to$ 19.3 & 28.0 $\to$ 17.8 & 36.6 $\to$ 33.6 \\
+MMLU          & 1,836 $\to$ 1,518   & 3.7 $\to$ 2.0   & 0.9 $\to$ 2.2   & 84.9 $\to$ 84.7 \\
+MMLU-Pro      & 3,952 $\to$ 3,361   & 9.0 $\to$ 5.2   & 3.4 $\to$ 6.5   & 76.9 $\to$ 76.6 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{itemize}
+  \item \textbf{Math: small, consistent gains, none individually significant.} All five math sets move up (+0.2 to +5.4 points), each inside its
+        confidence interval (the contests have 30--33 questions). The effect is far smaller than the +12 points on the training distribution
+        (Sec.~3.1): there the SFT model was measured at temperature 1.0 with a 16k cap, and half of its in-distribution gain was a halving of
+        truncation; at temperature 0.6 / 30k the SFT model already finishes most answers, and MATH-500/GSM8K are near the ceiling.
+  \item \textbf{What changed on the contests is efficiency, not the ceiling.} Responses are 13--14\% shorter, truncation falls by a third
+        (17 $\to$ 11--13\%, 29 $\to$ 19\%), and the no-answer rate with it; accuracy among the answered samples is unchanged. The extra correct
+        answers come from responses that used to run out of tokens, the benchmark echo of the training curve. pass@16 rises on AIME 2026 (77 $\to$ 83)
+        and HMMT (45 $\to$ 55).
+  \item \textbf{MMLU/MMLU-Pro fall 1.4/2.6 points, and this is an answer-format effect, not forgetting.} The no-answer rate rises by the same
+        amount (0.9 $\to$ 2.2\%, 3.4 $\to$ 6.5\%) and accuracy among answered questions is unchanged (84.9 $\to$ 84.7, 76.9 $\to$ 76.6). The drop is
+        concentrated in the \emph{mathematical} subjects (MMLU elementary mathematics $-22$, high-school mathematics $-20$, college mathematics $-8$;
+        MMLU-Pro math $-14$, physics $-5$); the 40 non-quantitative MMLU subjects move by $-3.4$ to $+5.9$ with mean $\approx 0$. In the per-sample
+        outputs, the GRPO model's ``no answer'' on these questions is almost always a \texttt{\textbackslash boxed\{\}} containing the computed
+        \emph{number} rather than the option letter (elementary mathematics: 23.5\% no answer, 83 of 89 box a number; MMLU-Pro math: 16.4\%,
+        172 of 222). The binary math reward only ever saw numeric answers, so the policy strengthened ``box the value'' and applies it to
+        multiple-choice math too. This is the one measurable side-effect of the stage, and it is confined to the trained domain, consistent with
+        the math-specific output drift of Sec.~3.3.
+\end{itemize}
 
 %-------------------------------------------------------------------------------
 \subsection{Output drift (KL divergence) and routing drift}
@@ -301,7 +341,9 @@ Largest update / median           & 1.3 & \up{1.9} \\
 \section{Reading the two stages together}
 \begin{itemize}
   \item \textbf{Behaviour}: SFT added capability and a new output style (4--6$\times$ longer answers, +33 points on AIME); GRPO on top raised in-distribution
-        accuracy by 12 points with no change in length or style, converting unsolved prompts into reliably solved ones.
+        accuracy by 12 points with no change in length or style, converting unsolved prompts into reliably solved ones. On benchmarks
+        at step 454 this shows as +0.2 to +5 points on math (within noise), a third less truncation on the contests, and a 1--3 point MMLU
+        drop that is purely a ``box the number'' formatting habit on math multiple-choice.
   \item \textbf{Predictions}: SFT shifted next-token predictions by 0.2--0.3 nats everywhere, most on non-math text; GRPO by $\sim$0.01 on math text and
         $\sim$0.001 elsewhere.
   \item \textbf{Mechanism}: both stages write to the same places (experts evenly over depth, router in the last layers, no localisation to math experts),
@@ -317,7 +359,9 @@ Largest update / median           & 1.3 & \up{1.9} \\
         $\sim$2.5\% are noise and GRPO's sit only $\sim$1 point above it.
   \item Learning rates differ between the stages as is standard for each method; weight-change magnitudes are ``as practised'', not LR-controlled.
   \item The GRPO-first (base $\to$ GRPO) and GRPO $\to$ SFT orderings of the proposal were not run; this is the second stage of the SFT $\to$ RL pipeline
-        compared with its first. GPQA was not run (gated dataset). Benchmarks of the GRPO model: pending (Sec.~3.2).
+        compared with its first. GPQA was not run (gated dataset). The GRPO benchmarks are of step 454 against the SFT model's step 976,
+        so the two stages are not compared at equal training length; contest benchmarks (30--33 questions) cannot resolve differences below
+        $\sim$15 points.
 \end{itemize}
 
 \section{Where everything is}

@@ -1,0 +1,52 @@
+{
+ "bench": "math500",
+ "model_dir": "/home/wb379/scratch_pi_lz484/wb379/runs/sft_grpo_openr1math_idx3k0_qwen3_30b_a3b_base/hf_ckpts/step_00454",
+ "n_questions": 500,
+ "samples_per_question": 4,
+ "accuracy": 0.915,
+ "ci95": 0.01981971043793747,
+ "pass@1": 0.915,
+ "pass@4": 0.966,
+ "truncated_rate": 0.0225,
+ "no_answer_rate": 0.017,
+ "grade_timeouts": 0,
+ "mean_response_tokens": 3724.598,
+ "max_new_tokens": 30000,
+ "sampling": {
+  "temperature": 0.6,
+  "top_p": 0.95,
+  "top_k": -1
+ },
+ "limit": 0,
+ "by_group": {
+  "Algebra": {
+   "n": 124,
+   "accuracy": 0.9717741935483871
+  },
+  "Counting & Probability": {
+   "n": 38,
+   "accuracy": 0.8881578947368421
+  },
+  "Geometry": {
+   "n": 41,
+   "accuracy": 0.7865853658536586
+  },
+  "Intermediate Algebra": {
+   "n": 97,
+   "accuracy": 0.8969072164948454
+  },
+  "Number Theory": {
+   "n": 62,
+   "accuracy": 0.9475806451612904
+  },
+  "Prealgebra": {
+   "n": 82,
+   "accuracy": 0.899390243902439
+  },
+  "Precalculus": {
+   "n": 56,
+   "accuracy": 0.9196428571428571
+  }
+ },
+ "generation_minutes_this_job": 36.613551958402
+}

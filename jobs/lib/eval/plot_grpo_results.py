@@ -194,20 +194,36 @@ def fig_bench(res, out):
                 return 100 * j[k]
         return np.nan
 
-    fig, ax = plt.subplots(figsize=(8, 3.9))
+    fig, axes = plt.subplots(1, 2, figsize=(13.5, 3.9), gridspec_kw={"width_ratios": [1.7, 1]})
     x = np.arange(len(rows))
+    names = [n.replace(" ", "\n", 1) if n.startswith(("AIME", "HMMT")) else n.replace("-", "-\n") for n, _ in rows]
+    ax = axes[0]
     w = 0.27
-    for i, (run, lab, c) in enumerate([("base", "Base", MUTED), ("sft", "SFT step 976", ORANGE), ("grpo", "SFT → GRPO step 454", BLUE)]):
+    series = [("base", "Base", MUTED), ("sft", "SFT step 976", ORANGE), ("grpo", "SFT → GRPO step 454", BLUE)]
+    for i, (run, lab, c) in enumerate(series):
         ys = [acc(v[run]) if run in v else np.nan for _, v in rows]
         ax.bar(x + (i - 1) * w, ys, w, color=c, label=lab)
         for xi, y in zip(x + (i - 1) * w, ys):
             if not np.isnan(y):
                 ax.text(xi, y + 1, f"{y:.0f}", ha="center", fontsize=7.5, color=INK2)
-    ax.set_xticks(x, [n for n, _ in rows], fontsize=9)
+    ax.set_xticks(x, names, fontsize=9)
     ax.set_ylabel("accuracy, % (avg@n)")
-    ax.set_ylim(0, 105)
-    ax.set_title("Benchmarks: base → SFT → GRPO")
-    ax.legend(fontsize=8, loc="upper right")
+    ax.set_ylim(0, 108)
+    ax.set_title("Accuracy: base → SFT → GRPO")
+    ax.legend(fontsize=8, ncol=3, loc="upper center", bbox_to_anchor=(0.5, -0.16))
+    # (b) responses without a boxed answer (counted as wrong): the GRPO model's MMLU drop is a formatting effect
+    ax = axes[1]
+    w = 0.38
+    for i, (run, lab, c) in enumerate(series[1:]):
+        ys = [100 * v[run]["no_answer_rate"] for _, v in rows]
+        ax.bar(x + (i - 0.5) * w, ys, w, color=c, label=lab)
+        for xi, y in zip(x + (i - 0.5) * w, ys):
+            ax.text(xi, y + 0.4, f"{y:.1f}", ha="center", fontsize=7, color=INK2)
+    ax.set_xticks(x, names, fontsize=8)
+    ax.set_ylabel("responses with no boxed answer, %")
+    ax.set_ylim(0, None)
+    ax.set_title("No-answer rate (counted as wrong)")
+    ax.legend(fontsize=8, ncol=2, loc="upper center", bbox_to_anchor=(0.5, -0.16))
     fig.savefig(out / "fig16_benchmarks_sft_vs_grpo.png")
     plt.close(fig)
     print("fig16 written")
