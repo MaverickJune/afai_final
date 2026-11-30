@@ -1,0 +1,81 @@
+#!/bin/bash
+#SBATCH --job-name=backup_run_ckpts
+#SBATCH --partition=devel
+#SBATCH -c 4
+#SBATCH --mem=4G
+#SBATCH -t 6:00:00
+#SBATCH --output=logs/%x_%j.out
+# Back up selected weights-only HF checkpoints of ANY run from scratch (purged after 30 days) to the group project
+# space. Generalisation of jobs/backup_sft_ckpts.sbatch (same copy/verify logic; copies only, never deletes the
+# source; resubmit = resume). Unlike the SFT version it does not require STATUS = done and takes a step list,
+# because the SFT -> GRPO run ended without its final checkpoint and the project quota does not hold all nine.
+# Usage: RUN=<run dir> STEPS="step_00010 step_00454" sbatch jobs/backup_run_ckpts.sbatch   (DEST=<dir> to override)
+# Skipped: ckpt/iter_* (full Megatron checkpoint incl. optimizer state, ~399 GB, resume-only; stays on scratch).
+set -euo pipefail
+SCR=${SCR:-$HOME/scratch_pi_lz484/$USER}
+SFT_RUN=${RUN:?RUN=<run dir with hf_ckpts/> is required}
+DEST=${DEST:-$HOME/project_pi_lz484/$USER/$(basename "$SFT_RUN")}
+MARGIN_GB=${MARGIN_GB:-50}
+NPROC=${SLURM_CPUS_PER_TASK:-4}
+echo "host: $(hostname)  start: $(date)  job: ${SLURM_JOB_ID:-none}"
+echo "source: $SFT_RUN"
+echo "dest:   $DEST"
+
+echo "STATUS: $(cat "$SFT_RUN/STATUS" 2>/dev/null || echo missing)"
+if [ -n "${STEPS:-}" ]; then read -r -a STEPS <<< "$STEPS"; else mapfile -t STEPS < <(cd "$SFT_RUN/hf_ckpts" && ls -d step_* | sort); fi
+for st in "${STEPS[@]}"; do [ -d "$SFT_RUN/hf_ckpts/$st" ] || { echo "no $SFT_RUN/hf_ckpts/$st"; exit 1; }; done
+HF_PATHS=(); for st in "${STEPS[@]}"; do HF_PATHS+=("hf_ckpts/$st"); done
+[ ${#STEPS[@]} -gt 0 ] || { echo "no checkpoints in $SFT_RUN/hf_ckpts"; exit 1; }
+printf 'checkpoints (%d): %s\n' ${#STEPS[@]} "${STEPS[*]}"
+mapfile -t META < <(find "$SFT_RUN" -maxdepth 1 -type f -printf '%f\n' | sort)
+
+# Space: bytes still to copy vs. free group project quota (getquota data can be up to a day old, hence the margin).
+need=$(( $(cd "$SFT_RUN" && du -sbc "${HF_PATHS[@]}" | tail -1 | cut -f1) - $( [ -d "$DEST/hf_ckpts" ] && du -sb "$DEST/hf_ckpts" | cut -f1 || echo 0) ))
+free_gib=$(getquota 2>/dev/null | awk '$1 == "project" && $2 == "GRP" {print $4 - $3; exit}') || true
+[ -n "$free_gib" ] || { echo "could not read the project quota from getquota; not copying"; exit 1; }
+echo "to copy: $(( need / 1024**3 )) GiB   project quota free: $free_gib GiB   margin: $MARGIN_GB GiB"
+if [ $(( need / 1024**3 + MARGIN_GB )) -gt "${free_gib%.*}" ]; then
+    echo "not enough project quota; not copying"; exit 1
+fi
+
+# Copy file by file (4 in parallel) via a .partial name, so an interrupted job never leaves a truncated file under
+# the final name. Files already present with the same size and mtime are skipped (resubmit = resume).
+copy_one() {
+    local src=$SFT_RUN/$1 dst=$DEST/$1
+    [ -f "$dst" ] && [ "$(stat -c '%s %Y' "$src")" = "$(stat -c '%s %Y' "$dst")" ] && return 0
+    mkdir -p "$(dirname "$dst")" && cp -p "$src" "$dst.partial" && mv "$dst.partial" "$dst"
+}
+export -f copy_one; export SFT_RUN DEST
+mkdir -p "$DEST"
+find "$DEST" -name '*.partial' -type f -delete          # leftovers of an interrupted earlier job
+t0=$(date +%s)
+(cd "$SFT_RUN" && find "${HF_PATHS[@]}" "${META[@]}" -type f -print0) | xargs -0 -P 4 -n 1 bash -c 'copy_one "$1"' _
+echo "copied in $(( $(date +%s) - t0 )) s"
+
+# Verify: every source file exists in the copy with the same sha256. A copy that differs is deleted (it would
+# otherwise be skipped as "already copied" by a resubmit); files only in the copy are reported but kept.
+sums() { (cd "$1" && find "${HF_PATHS[@]}" "${META[@]}" -type f -print0 2>/dev/null | xargs -0 -P "$NPROC" -n 1 sha256sum | sort -k2); }
+sums "$SFT_RUN" > "$DEST/.sha256_source"
+sums "$DEST" > "$DEST/.sha256_dest" || true            # a missing file shows up as "missing" below
+awk 'NR == FNR {h[substr($0, 67)] = $1; next}
+     {p = substr($0, 67); if (p in h) {if (h[p] != $1) print "differs " p; delete h[p]} else print "extra " p}
+     END {for (p in h) print "missing " p}' "$DEST/.sha256_source" "$DEST/.sha256_dest" > "$DEST/.verify"
+grep "^extra " "$DEST/.verify" || true
+if grep -qE "^(differs|missing) " "$DEST/.verify"; then
+    grep -E "^(differs|missing) " "$DEST/.verify" | head -20
+    grep "^differs " "$DEST/.verify" | cut -d' ' -f2- | while IFS= read -r p; do rm -f -- "$DEST/$p"; done
+    echo "VERIFY FAILED: removed the copies that differ; resubmit to copy them again"; exit 1
+fi
+mv "$DEST/.sha256_source" "$DEST/SHA256SUMS" && rm -f "$DEST/.sha256_dest" "$DEST/.verify"
+echo "verified: $(wc -l < "$DEST/SHA256SUMS") files identical"
+
+cat > "$DEST/BACKUP_INFO.txt" <<EOF
+Backup of the run's weights-only HF checkpoints (the files the analysis reads); selected steps only.
+source:  $SFT_RUN
+date:    $(date)   job ${SLURM_JOB_ID:-none}   repo $(git rev-parse --short HEAD 2>/dev/null || echo unknown)
+copied:  hf_ckpts/{${STEPS[*]}} and ${META[*]}
+skipped: ckpt/ (full Megatron checkpoint incl. optimizer state, resume-only)
+check:   cd <this dir> && sha256sum -c SHA256SUMS
+EOF
+du -sh "$DEST"
+echo "end: $(date)"
