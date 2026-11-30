@@ -221,10 +221,43 @@ standard practice both stages follow (slime's and most published recipes use ~1e
 not a controlled variable. The *shape* comparisons (depth profile, module ratios, growth law) do not depend on
 the LR scale; the magnitude comparison should be read as "SFT-as-practised vs. GRPO-as-practised".
 
-## 5. Expert specialization (`results/specialization/specialization_sft_grpo.csv`)
+## 5. Expert specialization: are GRPO's updates localized to "math experts"? (Fig. 15, `results/specialization/specialization_sft_grpo.csv`)
 
-*To be filled when `eval_specialization` finishes.* SFT reference: rank correlation +0.35, top-10% math experts
-get 11.2% of update energy, Gini 0.2 (spread, not localized).
+**What is measured.** As in `RESULTS_SFT.md` §4: each expert's *math affinity* in the reference model (log share of
+math-probe tokens − log share of general-probe tokens; here measured on the SFT model, the stage's reference), its
+*update size* (relative weight change divided by the layer median), and per layer the rank correlation between the
+two, the share of update energy in the 10% most math-affine experts (0.10 = no preference), the Gini of update
+energy over the 128 experts (0 = all equal), and the largest update over the median. Means over the 48 layers:
+
+| step 454 | rank corr(affinity, update) | energy in top-10% math experts | Gini over experts | max / median update |
+|---|---|---|---|---|
+| SFT (vs. base) | +0.35 (positive in 48/48 layers) | 11.2% | 0.20 | 1.3 |
+| GRPO (vs. SFT) | +0.34 (positive in 46/48 layers) | 11.4% | **0.43** | **1.9** |
+
+Over training (GRPO): Gini 0.50 → 0.48 (step 21) → 0.45 (98) → 0.43 (454), still falling; top-10% share 0.14 →
+0.12 → 0.11; correlation +0.43 → +0.36 → +0.34. (SFT: Gini 0.55 at step 10 → 0.37 at 46 → 0.20 from step 211 on.)
+
+**How to read it.**
+- **Neither stage concentrates its updates in the math-specialized experts.** The 10% most math-affine experts
+  receive 11% of the update energy in both runs, barely above the 10% of no preference, and the affinity–update
+  correlation is the same moderate +0.34 to +0.35. As in the SFT analysis, this correlation comes from the low end:
+  experts the reference model rarely routes math tokens to get little gradient (an expert is only updated through
+  tokens routed to it), not from math experts getting extra-large updates. The proposal's "localized to a subset
+  of specialized experts" hypothesis is rejected for GRPO as it was for SFT.
+- **GRPO's updates are, however, more unequal across experts at the same step**: Gini 0.43 vs. 0.20, the largest
+  expert update is 1.9× the layer median vs. 1.3×. Read with the time courses, this is mostly a matter of how far
+  each run has progressed: SFT's Gini was also ~0.5 early (steps 5–21) and fell to 0.2 only once every expert had
+  accumulated many updates (step ~100+). GRPO at step 454 has the update magnitude SFT had at step ~21 (section 4),
+  and its Gini (0.43) matches SFT's at that stage (0.37–0.53). The inequality reflects how many tokens each expert
+  has seen under the on-policy data so far; GRPO's much smaller per-step movement means it stays in the
+  "unequal" regime for the whole epoch. This is the MoE analogue of Rajani et al.'s "GRPO updates are sparser":
+  true at matched training time, and explained by magnitude rather than by a different choice of experts.
+- The two layers with negative correlation under GRPO are in the last block (layers 36–47, where the mean
+  correlation is only +0.11 vs. +0.40 elsewhere); SFT also had its weakest correlation there (+0.23). In the last
+  layers the update size is least related to the base model's math/general routing.
+- Caveat (as before): the general-text probe is small (31k tokens), so affinities are noisy, and the step-1 row of
+  GRPO already shows Gini 0.50 and correlation +0.43 from a bf16-floor-sized update, so the early GRPO rows are
+  dominated by which experts received any gradient at all.
 
 ## 6. Benchmarks: SFT step 976 vs. SFT → GRPO step 454 (`results/sft_grpo_final/`)
 
