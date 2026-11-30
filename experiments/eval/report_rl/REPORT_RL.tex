@@ -1,0 +1,336 @@
+% Compact report of the SFT -> GRPO stage. Build: cd experiments/eval/report_rl && pdflatex REPORT_RL.tex (twice)
+% Sources: experiments/sft_grpo_openr1math_idx3k0/SETTINGS.md, experiments/eval/PLAN.md, experiments/eval/RESULTS_RL.md
+% Companion: experiments/eval/report_sft/REPORT_SFT.tex (the SFT stage; same analyses, same checkpoint steps)
+\documentclass[10pt]{article}
+\usepackage[margin=2cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{amsmath}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage[colorlinks=true,linkcolor=blue!50!black,urlcolor=blue!50!black]{hyperref}
+\graphicspath{{../figures/}}
+\setlist{nosep,leftmargin=*}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{4pt}
+\renewcommand{\arraystretch}{1.15}
+\newcommand{\up}[1]{\textbf{#1}}
+\newcommand{\todo}[1]{\textcolor{red!70!black}{[#1]}}
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+
+\title{\vspace{-1.2cm}\textbf{GRPO on the SFT model: Qwen3-30B-A3B on OpenR1-Math}\\[2pt]
+\large Experiment settings and results (SFT $\to$ RL stage), compared with the SFT stage}
+\author{}
+\date{November 2026}
+
+\begin{document}
+\maketitle
+\vspace{-0.7cm}
+
+\noindent\fcolorbox{gray!60}{gray!8}{\parbox{\dimexpr\linewidth-2\fboxsep-2\fboxrule}{
+\textbf{Key findings} (GRPO checkpoint vs.\ the SFT model it started from; ``SFT'' numbers are the SFT stage vs.\ the base model at the \emph{same} optimizer step)
+\begin{enumerate}
+  \item \textbf{Accuracy on new training prompts rises 12 points} (0.475\,$\to$\,0.598 over the epoch), mostly in a jump near
+        step 400; prompts move from never-solved to always-solved. \textbf{Response length does not change} (SFT had made it 4--6$\times$ longer).
+  \item \textbf{Predictions barely move}: KL from the starting model is 20--90$\times$ smaller than SFT's at the same step
+        (0.008 vs.\ 0.24 nats/token on math text) and is \textbf{confined to math text}; SFT drifted most on general text.
+  \item \textbf{Routing is essentially unchanged}: $\sim$1 expert choice in 100 above the noise floor (SFT: 1 in 7); the router's own
+        weights account for $<$0.15\%.
+  \item \textbf{Weights move 16$\times$ less} than under SFT at the same step (0.043\% vs.\ 0.69\%), growing as a power law without saturating.
+        Same depth profile as SFT (experts flat, router rising toward the last layers), except that GRPO \textbf{leaves the output head alone} (39$\times$ less).
+  \item \textbf{Updates are not localized to ``math experts''} in either stage; GRPO's are more unequal across experts, as SFT's were at the same magnitude.
+  \item \textbf{Caveats}: the final (step-976) checkpoint was lost to a host-memory failure during its save, so checkpoint analyses stop at step 454
+        (47\% of the epoch) and are lower bounds; the learning rates of the two stages differ $\sim$6--10$\times$ (standard practice for each).
+\end{enumerate}}}
+
+%-------------------------------------------------------------------------------
+\section{Setup}
+
+{\small
+\begin{tabularx}{\linewidth}{@{}p{2.6cm}L@{}}
+\toprule
+Starting model & The SFT model of the companion report (Qwen3-30B-A3B-Base after 976 SFT steps on OpenR1 rows \texttt{iloc[1::3]}).
+                 48 layers, 128 experts per layer, 8 active per token. Everything trained, \textbf{including the router}; no load-balancing loss. \\
+Data & OpenR1-Math-220k (train split), every 3rd row \texttt{iloc[0::3]}: \textbf{31,245} problems, disjoint from the SFT rows. Prompt =
+       ``Please reason step by step, and put your final answer within \texttt{\textbackslash boxed\{\}}.'' + problem; the R1 solutions are not used.
+       Question types: 25,951 word problems, 5,257 multiple choice. \\
+Data split & \texttt{iloc[1::3]} = SFT, \texttt{iloc[0::3]} = GRPO, \texttt{iloc[2::3]} = held out (probe text). \\
+Reward & 1 if the last \texttt{\textbackslash boxed\{\}} matches the label (string normalisation or sympy equivalence), else 0. No format or length terms.
+         The dataset's own R1 solutions earn this reward on 60.8\% of the prompts (many multiple-choice labels are not in boxed form), a rough ceiling. \\
+Algorithm & GRPO: 8 samples per prompt at temperature 1.0 (top-p 1, $\le$16,384 response tokens), advantage = (reward $-$ group mean)/(group std);
+            PPO-clipped objective ($\varepsilon$ = 0.2 / 0.28); \textbf{no KL penalty} (coefficient 0, KL to the SFT model logged only); entropy bonus 0. \\
+Schedule & 1 epoch = \textbf{976 steps}, 32 prompts $\times$ 8 samples = 256 sequences per step, 1 optimizer step per rollout (on-policy); every prompt seen once. \\
+Optimizer & Adam ($\beta_1$ 0.9, $\beta_2$ 0.98), weight decay 0.1, grad clip 1.0, \textbf{constant LR $10^{-6}$} (SFT: peak $10^{-5}$, cosine). \\
+Precision & bf16 weights; fp32 router, gradients and optimizer states; SGLang rollouts in bf16. \\
+Compute & 1 node, 8$\times$ B200; TP 4, EP 8, DP 2, one colocated SGLang engine. 2 jobs, \textbf{86 h} in total (steps 1--542 and 543--976). \\
+Checkpoints & 10 log-spaced (steps 1, 2, 5, 10, 21, 46, 98, 211, 454, 976) as in the SFT run. \textbf{The step-976 save failed}: the node ran out of host
+              memory (1,000\,GB) while writing the final checkpoints and the job was killed; nothing after step 454 is on disk. \\
+Software & slime v0.4.0, Megatron-LM, SGLang. \\
+\bottomrule
+\end{tabularx}}
+
+\section{How the model was evaluated}
+Every comparison is \textbf{GRPO checkpoint vs.\ the SFT model (step 976)}, i.e.\ what the RL stage added. The same analyses, probes and
+checkpoint steps as in the SFT report, so curves are directly comparable: there, ``SFT at step $s$'' means SFT checkpoint $s$ vs.\ the base model.
+
+\begin{tabularx}{\linewidth}{@{}p{3.1cm}L@{}}
+\toprule
+\textbf{Analysis} & \textbf{What it measures} \\
+\midrule
+Training curves & Per-step metrics from the job logs (all 976 steps): reward on the step's 32 \emph{new} prompts, response length, truncation,
+                  KL to the SFT model on the model's own samples, entropy. \\
+Benchmarks & Zero-shot accuracy, temperature 0.6 / top-p 0.95, $\le$30k tokens (16k for GSM8K/MMLU/MMLU-Pro), $\pm$95\% CI, pass@$n$. Model: step 454. \\
+Output drift (KL) & KL(SFT $\Vert$ checkpoint) per token on fixed text (teacher forcing). 0 = identical predictions. \\
+Routing drift & Share of the 8 chosen experts (per token, per layer) that differ from the SFT model; split into the part due to the router's
+                \emph{inputs} and the part due to its \emph{weights}. \\
+Weight change & $\lVert W_\text{GRPO}-W_\text{SFT}\rVert / \lVert W_\text{SFT}\rVert$ per weight matrix. \\
+Expert specialization & Do experts that the SFT model uses mostly for math receive larger updates? \\
+\bottomrule
+\end{tabularx}
+
+\textbf{Probe texts}: 300 held-out OpenR1 solutions (1.03M tokens); MATH-500 with human solutions; 300 MMLU questions (general text).
+
+\textbf{Two things to know.} (1) Unlike SFT (warm-up), GRPO's first step is a real update, so step 1 already shows the
+\textbf{bf16 perturbation floor}: KL 0.001--0.002 nats/token and 2.3\% (math) / 1.2\% (general) of routing choices flipped. Read GRPO values relative
+to that floor. (2) Routing has a \textbf{noise floor of $\approx$2.5\%} from near-tied experts; differences below $\sim$3\% are noise.
+
+%-------------------------------------------------------------------------------
+\section{Results}
+
+\subsection{Training curves (all 976 steps)}
+
+\begin{minipage}[c]{0.56\linewidth}
+\includegraphics[width=\linewidth]{fig9_grpo_reward.png}
+\end{minipage}\hfill
+\begin{minipage}[c]{0.42\linewidth}
+\begin{itemize}
+  \item Each step's 32 prompts are new, so the training reward is an honest running accuracy on OpenR1 prompts (noisy per step, $\pm$0.09).
+  \item \textbf{0.475\,$\to$\,0.598} (first vs.\ last 100 steps, $\pm$0.01). Ends at the 60.8\% reference-solution ceiling of the grader.
+  \item \textbf{A jump, not a slope}: 0.505 in steps 381--400 vs.\ 0.599 in 401--420; best step-function fit splits at step 398 (0.49\,$\to$\,0.58),
+        then +2 points over the remaining 570 steps.
+  \item Not a prompt-mix effect: the multiple-choice share is 0.17--0.20 on both sides; KL, entropy and length are continuous through step 400.
+  \item Of the saved checkpoints, step 211 is before the jump, step 454 after it.
+\end{itemize}
+\end{minipage}
+
+\includegraphics[width=\linewidth]{fig10_grpo_lengths.png}
+
+\begin{minipage}[c]{0.6\linewidth}
+\includegraphics[width=\linewidth]{fig11_grpo_kl_entropy.png}
+\end{minipage}\hfill
+\begin{minipage}[c]{0.38\linewidth}
+\includegraphics[width=\linewidth]{fig12_grpo_prompt_outcomes.png}
+\end{minipage}
+
+\begin{center}
+\footnotesize
+\begin{tabular}{@{}lccccccc@{}}
+\toprule
+Steps & Reward & Response tokens & Cut off at 16k & KL to SFT & Entropy & All 8 wrong & All 8 right \\
+\midrule
+1--100   & 0.475 & 6,906 & 8.0\% & 0.0015 & 0.380 & 40\% & 33\% \\
+201--300 & 0.498 & 6,344 & 4.2\% & 0.0039 & 0.373 & 36\% & 33\% \\
+401--500 & 0.573 & 6,754 & 5.6\% & 0.0086 & 0.365 & 29\% & 40\% \\
+701--800 & 0.588 & 6,877 & 4.9\% & 0.0139 & 0.361 & 28\% & 42\% \\
+901--976 & \up{0.602} & 6,755 & \up{4.7\%} & \up{0.0216} & \up{0.319} & \up{28\%} & \up{44\%} \\
+\bottomrule
+\end{tabular}\\[2pt]
+{\small ``All 8 wrong/right'': share of the step's 32 prompts whose 8 samples were all wrong / all right (no gradient from either).}
+\end{center}
+
+\begin{itemize}
+  \item \textbf{Response length does not change} (6,906 vs.\ 6,823 tokens, first vs.\ last 100 steps; median $\sim$5.6k). The SFT model already writes
+        R1-length reasoning; GRPO neither lengthens nor shortens it. Truncation at 16k halves (8\%\,$\to$\,5\%).
+  \item \textbf{Where the gain comes from}: never-solved prompts 40\%\,$\to$\,28\%, always-solved 33\%\,$\to$\,44\%; the ``mixed'' prompts that
+        actually produce a gradient stay at 27--29\% throughout.
+  \item \textbf{Drift is small and steady}: KL to the SFT model on the model's own samples grows from the 0.0012 floor to 0.021--0.027 nats/token.
+        For scale, SFT moved the base model by 0.22--0.30 (probe text). \textbf{Entropy falls 15\%}, mostly after step 700; no collapse.
+  \item Optimisation is tame: grad norm median 0.045 (clip 1.0), PPO clip fraction 0 at every step (fully on-policy).
+\end{itemize}
+
+%-------------------------------------------------------------------------------
+\subsection{Benchmarks: SFT step 976 vs.\ SFT $\to$ GRPO step 454}
+
+\todo{Pending: job 35112688 (1 H200, queued; estimated start Nov 30 early morning). Fills the table below and Fig.~16.}
+
+\begin{center}
+\footnotesize
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+Benchmark & Questions $\times$ samples & Base & SFT (step 976) & SFT $\to$ GRPO (step 454) & pass@$n$ SFT $\to$ GRPO \\
+\midrule
+MATH-500      & 500 $\times$ 4    & 75.4 $\pm$ 3.0 & 91.3 $\pm$ 2.1  & \todo{--} & 95.6 $\to$ \todo{--} \\
+GSM8K         & 1,319 $\times$ 1  & 86.9 $\pm$ 1.8 & 94.2 $\pm$ 1.3  & \todo{--} & -- \\
+AIME 2024     & 30 $\times$ 16    & 16.7 $\pm$ 8.1 & 50.0 $\pm$ 13.5 & \todo{--} & 83.3 $\to$ \todo{--} \\
+AIME 2026     & 30 $\times$ 16    & 10.8 $\pm$ 8.8 & 45.8 $\pm$ 13.6 & \todo{--} & 76.7 $\to$ \todo{--} \\
+HMMT Feb 2026 & 33 $\times$ 16    & 5.1 $\pm$ 5.2  & 26.3 $\pm$ 13.2 & \todo{--} & 45.5 $\to$ \todo{--} \\
+MMLU          & 14,042 $\times$ 1 & 66.1 $\pm$ 0.8 & 84.2 $\pm$ 0.6  & \todo{--} & -- \\
+MMLU-Pro      & 12,032 $\times$ 1 & 53.0 $\pm$ 0.9 & 74.3 $\pm$ 0.8  & \todo{--} & -- \\
+\bottomrule
+\end{tabular}\\[2pt]
+{\small Accuracy in \%. The GRPO model evaluated is step 454 (the last saved checkpoint), not the end of the epoch.}
+\end{center}
+
+%-------------------------------------------------------------------------------
+\subsection{Output drift (KL divergence) and routing drift}
+
+\includegraphics[width=\linewidth]{fig14_kl_routing_sft_vs_grpo.png}
+
+\begin{center}
+\small
+\begin{tabular}{@{}llcccccc@{}}
+\toprule
+KL (nats/token) & & step 10 & 46 & 98 & 211 & \textbf{454} & 976 \\
+\midrule
+Held-out OpenR1 math & SFT  & 0.005  & 0.150  & 0.192  & 0.212  & 0.243 & 0.252 \\
+                     & GRPO & 0.0014 & 0.0015 & 0.0018 & 0.0032 & \up{0.0084} & lost \\
+MATH-500             & SFT  & 0.002  & 0.176  & 0.209  & 0.187  & 0.210 & 0.216 \\
+                     & GRPO & 0.0010 & 0.0010 & 0.0029 & 0.0036 & \up{0.0130} & lost \\
+General text (MMLU)  & SFT  & 0.004  & 0.053  & 0.089  & 0.223  & 0.261 & 0.305 \\
+                     & GRPO & 0.0018 & 0.0019 & 0.0018 & 0.0021 & \up{0.0030} & lost \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{itemize}
+  \item \textbf{20--90$\times$ less output drift than SFT at the same step.} Above its floor, GRPO has moved math predictions by 0.007--0.012 nats/token
+        after 454 steps, where SFT was after $\sim$10 steps.
+  \item \textbf{GRPO's drift is math-specific}: general text moves +0.0012 above its floor, math text 4--7$\times$ more. SFT's drift on general text
+        overtook math by step 211 and ended largest. \emph{GRPO changes the model where it was trained; SFT changed it everywhere.}
+  \item Nothing measurable until step $\sim$98; the drift then grows with the reward curve ($\times$1.8 from 211 to 454 on held-out math).
+        The training-time KL at step 454 (0.0087) matches the probe value (0.0084).
+\end{itemize}
+
+\begin{center}
+\footnotesize
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+Step 454, mean over layers & Changed & Inputs only & Router weights only & Load JS div. \\
+\midrule
+SFT: held-out math / MATH-500 / general  & 14.0 / 15.5 / 14.2\% & 13.7 / 15.5 / 14.1\% & 2.1 / 1.4 / 0.7\% & 0.005--0.007 \\
+GRPO: held-out math / MATH-500 / general & \up{3.2 / 3.2 / 1.6\%} & 3.2 / 3.2 / 1.6\% & \up{0.14 / 0.09 / 0.04\%} & $<$ 0.0001 \\
+GRPO step-1 floor                        & 2.3 / 2.4 / 1.2\% & same & 0.00\% & 0 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{itemize}
+  \item \textbf{GRPO re-routes $\sim$1 choice in 100 on math text} (3.2\% vs.\ a 2.3\% floor) and 1 in 300 on general text. SFT: 1 in 7.
+  \item \textbf{The router's own weights do almost nothing in either run} (GRPO 0.04--0.14\%, SFT 0.7--2.1\%); all change comes through the hidden states.
+        Freezing the router would change nothing measurable under GRPO.
+  \item \textbf{Depth}: GRPO's small change rises monotonically with depth (0.3\% at layer 0, 2.0\% in layers 1--11, 4.8\% in layers 44--47; router part
+        0.05\%\,$\to$\,0.47\%). SFT was $\sim$14\% from layer 1 on with a late peak. Both learn the router mostly in the last layers.
+  \item Expert \emph{load} is untouched by GRPO (JS $<10^{-4}$); it neither re-balances nor re-assigns the experts' workload.
+  \item Over training, GRPO's routing stays at the floor through step 98 and starts moving only once the reward does.
+\end{itemize}
+
+%-------------------------------------------------------------------------------
+\subsection{Weight change}
+
+\includegraphics[width=\linewidth]{fig13_param_change_sft_vs_grpo.png}
+
+\begin{minipage}[c]{0.42\linewidth}
+\scriptsize
+\begin{tabular}{@{}lccc@{}}
+\toprule
+Module, step 454 & SFT & GRPO & ratio \\
+\midrule
+Expert MLPs        & 0.689\% & 0.042\% & 16$\times$ \\
+Attention q/k/v/o  & 0.708\% & 0.058\% & 12$\times$ \\
+Router             & 0.722\% & 0.073\% & 10$\times$ \\
+Embeddings         & 0.246\% & 0.018\% & 14$\times$ \\
+LM head            & 0.656\% & 0.017\% & \up{39$\times$} \\
+Norms              & 0.355\% & 0.032\% & 11$\times$ \\
+\midrule
+All (weighted)     & 0.686\% & \up{0.043\%} & 16$\times$ \\
+\bottomrule
+\end{tabular}\\[3pt]
+{\scriptsize Relative change, parameter-count-weighted RMS over modules.}
+\end{minipage}\hfill
+\begin{minipage}[c]{0.55\linewidth}
+\begin{itemize}
+  \item \textbf{16$\times$ smaller than SFT at the same step}; GRPO at step 454 equals SFT at step $\sim$21.
+        Per entry: $\sim$1.3$\times$10$^{-5}$ vs.\ SFT's $\sim$2$\times$10$^{-4}$.
+  \item \textbf{Different time course}: SFT saturates (0.16\% at step 46, 0.76\% at 976); GRPO grows as a \textbf{power law}
+        $\propto$ step$^{0.6\text{--}0.7}$ with no sign of saturating ($\sim$0.07\% extrapolated to step 976).
+  \item \textbf{Same shape}: expert MLPs flat over depth (0.039--0.048\%; slightly lower in the last 5 layers), router rising 3.4$\times$ toward the
+        last layers (SFT 2.7$\times$), attention k/o slightly emphasised late. The router is the module GRPO changes most relative to its size
+        (1.7$\times$ the experts; equal under SFT).
+  \item \textbf{The output head is the exception}: SFT changed it as much as any matrix (learning a new output format and vocabulary usage); GRPO
+        barely touches it.
+  \item \textbf{Caveat}: LR $10^{-6}$ (GRPO) vs.\ peak $10^{-5}$, mean $\sim$6$\times$10$^{-6}$ (SFT). Part of the 10--16$\times$ gap is the LR
+        gap, which is standard practice for each method rather than a controlled variable; the shape comparisons do not depend on it.
+\end{itemize}
+\end{minipage}
+
+%-------------------------------------------------------------------------------
+\subsection{Are updates concentrated in ``math experts''?}
+
+\includegraphics[width=\linewidth]{fig15_specialization_sft_vs_grpo.png}
+
+\begin{minipage}[c]{0.49\linewidth}
+\scriptsize
+\begin{tabular}{@{}lcc@{}}
+\toprule
+Step 454 (mean over layers) & SFT & GRPO \\
+\midrule
+Rank corr(math affinity, update)  & +0.35 (48/48 layers) & +0.34 (46/48) \\
+Energy in top-10\% math experts   & 11.2\% & 11.4\% \\
+Gini of update energy             & 0.20 & \up{0.43} \\
+Largest update / median           & 1.3 & \up{1.9} \\
+\bottomrule
+\end{tabular}\\[3pt]
+{\scriptsize 10\% = no preference for math experts; Gini 0 = all experts updated equally.}
+\end{minipage}\hfill
+\begin{minipage}[c]{0.49\linewidth}
+\begin{itemize}
+  \item \textbf{Neither stage localizes its updates to the math-specialized experts}: 11\% of the update energy in the top-10\% math experts in both,
+        and the same moderate correlation, which (as in the SFT analysis) comes from rarely-used general-text experts receiving less gradient, not from
+        math experts receiving more.
+  \item \textbf{GRPO's updates are more unequal across experts} at the same step (Gini 0.43 vs.\ 0.20). SFT's Gini was also $\sim$0.5 early
+        (steps 5--21) and fell to 0.2 only after every expert had accumulated many updates. GRPO at step 454 has SFT's step-21 magnitude and
+        SFT's step-21 inequality: the MoE analogue of ``GRPO updates are sparser'' (Rajani et al.), explained by magnitude, not by a different choice of experts.
+  \item The weakest correlation is in the last 12 layers in both runs (GRPO +0.11, SFT +0.23).
+\end{itemize}
+\end{minipage}
+
+%-------------------------------------------------------------------------------
+\section{Reading the two stages together}
+\begin{itemize}
+  \item \textbf{Behaviour}: SFT added capability and a new output style (4--6$\times$ longer answers, +33 points on AIME); GRPO on top raised in-distribution
+        accuracy by 12 points with no change in length or style, converting unsolved prompts into reliably solved ones.
+  \item \textbf{Predictions}: SFT shifted next-token predictions by 0.2--0.3 nats everywhere, most on non-math text; GRPO by $\sim$0.01 on math text and
+        $\sim$0.001 elsewhere.
+  \item \textbf{Mechanism}: both stages write to the same places (experts evenly over depth, router in the last layers, no localisation to math experts),
+        but GRPO with 10--20$\times$ smaller amplitude, leaving routing and the output head alone. On this MoE, the ``RL amplifies, SFT replaces''
+        picture holds at the level of weights, routing and outputs alike.
+\end{itemize}
+
+\section{Limitations}
+\begin{itemize}
+  \item \textbf{The step-976 checkpoint was lost} (host OOM during the final save); the last analysable model is step 454, after the main reward jump but
+        before the late entropy drop and half of the KL growth. Checkpoint results are lower bounds on the stage's full effect; the training curves cover the whole run.
+  \item One run, one seed; training reward is in-distribution (new prompts, temperature 1.0, 16k cap), not a benchmark. Routing differences below
+        $\sim$2.5\% are noise and GRPO's sit only $\sim$1 point above it.
+  \item Learning rates differ between the stages as is standard for each method; weight-change magnitudes are ``as practised'', not LR-controlled.
+  \item The GRPO-first (base $\to$ GRPO) and GRPO $\to$ SFT orderings of the proposal were not run; this is the second stage of the SFT $\to$ RL pipeline
+        compared with its first. GPQA was not run (gated dataset). Benchmarks of the GRPO model: pending (Sec.~3.2).
+\end{itemize}
+
+\section{Where everything is}
+{\footnotesize
+\begin{tabularx}{\linewidth}{@{}p{10.2cm}L@{}}
+\toprule
+\texttt{experiments/sft\_grpo\_openr1math\_idx3k0/SETTINGS.md} & Full training settings, pre-run measurements, what happened to the jobs \\
+\texttt{experiments/sft\_grpo\_openr1math\_idx3k0/train\_metrics/} & Per-step training metrics (CSV) and window/checkpoint tables \\
+\texttt{experiments/eval/RESULTS\_RL.md} & Longer results write-up (this report's source) \\
+\texttt{experiments/eval/RESULTS\_SFT.md}, \texttt{report\_sft/} & The SFT stage \\
+\texttt{experiments/eval/figures/} & Figs.\ 9--16 (this stage), Figs.\ 1--8 (SFT stage) \\
+\texttt{experiments/eval/results/\{param\_diff,probe,specialization\}/sft\_grpo*} & Numbers behind every figure and table \\
+\bottomrule
+\end{tabularx}}
+
+\end{document}
