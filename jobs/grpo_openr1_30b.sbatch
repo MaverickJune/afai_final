@@ -34,6 +34,10 @@ mkdir -p "$GRPO_RUN"
 if [ -f "$GRPO_RUN/STATUS" ] && grep -q "^done" "$GRPO_RUN/STATUS"; then
     echo "run already finished: $(cat "$GRPO_RUN/STATUS")"; exit 0
 fi
+if grep -q "^needs_resume" "$GRPO_RUN/STATUS" 2>/dev/null && [ ! -f "$GRPO_RUN/ckpt/latest_checkpointed_iteration.txt" ]; then
+    echo "STATUS says resume but $GRPO_RUN/ckpt has no checkpoint (purged?); refusing to restart from scratch"; exit 1
+fi
+find "$GRPO_RUN/ckpt" -maxdepth 1 -type d -name 'iter_*' -empty -print -delete 2>/dev/null   # left by a killed save
 JOB_END_EPOCH=${SLURM_JOB_END_TIME:-$(date -d "$(squeue -h -j "$SLURM_JOB_ID" -o %e)" +%s)}
 echo "job ends at $(date -d @"$JOB_END_EPOCH")"
 {
@@ -41,7 +45,9 @@ echo "job ends at $(date -d @"$JOB_END_EPOCH")"
     echo "  start $(date)  end limit $(date -d @"$JOB_END_EPOCH")  repo $(git rev-parse --short HEAD 2>/dev/null || echo unknown)"
 } >> "$GRPO_RUN/jobs.log"
 
+# SFT_STOP_AFTER_STEP=N (sbatch --export=ALL,SFT_STOP_AFTER_STEP=N): stop with a full checkpoint after step N.
 slime_exec env "${GRPO_ENV[@]}" JOB_END_EPOCH="$JOB_END_EPOCH" RAY_CPUS="$SLURM_CPUS_PER_TASK" \
+    ${SFT_STOP_AFTER_STEP:+SFT_STOP_AFTER_STEP="$SFT_STOP_AFTER_STEP"} \
     bash jobs/lib/run_30b.sh grpo "$GRPO_RUN" "${GRPO_ARGS[@]}"
 
 echo "STATUS: $(cat "$GRPO_RUN/STATUS" 2>/dev/null || echo missing)"

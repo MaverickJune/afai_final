@@ -128,7 +128,11 @@ class _Schedule:
             time_up = self.job_end - now < needed
         if self.stop_after is not None and step >= self.stop_after:
             time_up = True
-        return step, want_hf, last or time_up, (time_up and not last)
+        # The last step saves the HF weights only. Job 30923749 (SFT -> GRPO) was OOM-killed on the host while doing
+        # the full Megatron save and the HF export together at step 976; a full checkpoint is of no use after the
+        # last step anyway. To end a run with a full checkpoint as well, stop one step early (SFT_STOP_AFTER_STEP=975)
+        # and resume with a second job for the final step.
+        return step, want_hf, time_up and not last, (time_up and not last)
 
 
 def _prune_full_checkpoints(save_dir: Path, keep_rollout_id: int):
