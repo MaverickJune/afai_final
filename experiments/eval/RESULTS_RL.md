@@ -108,16 +108,70 @@ This is the behavioural side of "RL amplifies, SFT replaces" (Rajani et al.); se
 
 ---
 
-## 2. Output drift on probe text: KL divergence (`results/probe/sft_grpo/kl.csv`)
+## 2. Output drift on probe text: KL divergence (Fig. 14, `results/probe/sft_grpo/kl.csv`)
 
-*To be filled when `eval_probe` (job 35112687) finishes.* Same probes and method as `RESULTS_SFT.md` §1, reference =
-SFT step 976, checkpoints 1–454. The number to compare against: SFT step 454 vs. base was 0.19–0.25 (math) and
-~0.25 (general).
+**What is measured.** As in `RESULTS_SFT.md` §1: fixed text through both models (teacher forcing), per-token
+KL(reference ‖ checkpoint) in nats, reference = SFT step 976; probes = 300 held-out OpenR1 solutions (1.03M tokens),
+MATH-500 with human solutions, 300 MMLU questions (general text). The SFT rows are the SFT stage vs. the base model.
 
-## 3. Routing drift (`results/probe/sft_grpo/routing.csv`)
+| probe | run | step 10 | step 46 | step 98 | step 211 | **step 454** | step 976 |
+|---|---|---|---|---|---|---|---|
+| Held-out OpenR1 math | SFT | 0.005 | 0.150 | 0.192 | 0.212 | 0.243 | 0.252 |
+| | GRPO | 0.0014 | 0.0015 | 0.0018 | 0.0032 | **0.0084** | lost |
+| MATH-500 | SFT | 0.002 | 0.176 | 0.209 | 0.187 | 0.210 | 0.216 |
+| | GRPO | 0.0010 | 0.0010 | 0.0029 | 0.0036 | **0.0130** | lost |
+| General text (MMLU) | SFT | 0.004 | 0.053 | 0.089 | 0.223 | 0.261 | 0.305 |
+| | GRPO | 0.0018 | 0.0019 | 0.0018 | 0.0021 | **0.0030** | lost |
 
-*To be filled (same job).* SFT reference at step 454: ~13–15% of expert choices changed, ~95% of it through the
-router's inputs, router weights alone 1–2%. Noise floor ~2.5%.
+**How to read it.**
+- **Floor.** GRPO's step-1 checkpoint already differs from the reference by 0.0010–0.0018 nats/token (the SFT
+  stage's step 1 was bit-identical to its reference, step 2 showed the same ~0.001–0.004 floor). This is the bf16
+  perturbation floor of a single tiny update, not learning; read GRPO values relative to it.
+- **GRPO's output drift is 20–90× smaller than SFT's at the same step**: 0.008 vs. 0.24 on held-out math, 0.013 vs.
+  0.21 on MATH-500, 0.003 vs. 0.26 on general text (step 454). Above the floor, GRPO has moved the predictions on
+  math text by ~0.007–0.012 nats/token after 454 steps, which is where **SFT was after ~10 steps**.
+- **GRPO's drift is math-specific; SFT's was not.** For SFT, the drift on general text overtook the drift on math
+  text by step 211 and ended largest (0.30 vs. 0.22–0.25). For GRPO, general text barely moves (0.0030, i.e.
+  +0.0012 above its floor) while math text moves 4–7× more above its floor. GRPO changes the model where it was
+  trained and leaves non-math prediction alone; SFT changed non-math prediction *more* than math prediction.
+- **Timing.** Nothing measurable until step ~98; the drift then grows with the reward curve (section 1): ×1.8 from
+  211 to 454 on held-out math, ×3.6 on MATH-500. The MATH-500 number is the most asymmetric (forward KL 0.013,
+  reverse 0.008, sequence-mean 0.024): the change is concentrated in a subset of tokens/sequences, consistent with a
+  targeted behavioural change rather than a uniform shift. The training-time KL on the model's own samples at step
+  454 is 0.0087 (section 1), the same size as the held-out-math probe value, so the two measurements agree.
+
+## 3. Routing drift (Fig. 14, `results/probe/sft_grpo/routing.csv`)
+
+**What is measured.** As in `RESULTS_SFT.md` §2: per token and layer, the share of the 8 chosen experts that differ
+from the reference model's choice; decomposed into the part caused by changed router *inputs* (reference router on
+checkpoint hidden states) and the part caused by the router *weights* (checkpoint vs. reference router on the same
+hidden states). Noise floor: ~2.3–2.5% of choices flip under any perturbation (near-ties between the 8th and 9th
+expert); the SFT stage hit that floor at step 2, GRPO at step 1.
+
+| step 454, mean over 48 layers | changed overall | from inputs only | from router weights only | expert-load JS divergence |
+|---|---|---|---|---|
+| **SFT** held-out math / MATH-500 / general | 14.0% / 15.5% / 14.2% | 13.7 / 15.5 / 14.1% | 2.1 / 1.4 / 0.7% | 0.005–0.007 |
+| **GRPO** held-out math / MATH-500 / general | **3.2% / 3.2% / 1.6%** | 3.2 / 3.2 / 1.6% | **0.14 / 0.09 / 0.04%** | < 0.0001 |
+| GRPO step-1 floor | 2.3% / 2.4% / 1.2% | same | 0.00% | 0 |
+
+**How to read it.**
+- **GRPO leaves routing essentially unchanged.** After 454 steps, 3.2% of expert choices differ on math text and
+  1.6% on general text, against floors of 2.3% and 1.2%: about **1 choice in 100 above the noise floor** on math,
+  1 in 300 on general text. SFT at the same step had moved 1 in 7 (11–13 points above its floor).
+- **The router weights themselves do almost nothing in either run**, but the contrast in degree is large: router
+  weights alone re-route 0.04–0.14% of choices under GRPO vs. 0.7–2.1% under SFT. In both runs essentially all
+  routing change comes through the hidden states (inputs-only ≈ total). The freezing-the-router ablation of the
+  proposal would therefore change little in either stage, and nothing measurable under GRPO.
+- **Depth.** GRPO's (small) routing change grows monotonically with depth: 0.3% at layer 0, 2.0% in layers 1–11,
+  3.8% in layers 24–35, 4.8% in layers 44–47 (held-out math); the router-weight part grows from 0.05% to 0.47%. SFT
+  was flat at ~13.5–14% from layer 1 on, with a late-layer peak (17.7%, router part 5.8%). Both runs concentrate
+  router *learning* in the last layers (also seen in the weight change, section 4), but only SFT changes routing
+  throughout the network.
+- **Expert load is untouched** by GRPO (Jensen-Shannon divergence of per-expert token shares < 10⁻⁴ vs. SFT's
+  0.005–0.007): GRPO neither re-balances nor re-assigns the experts' workload.
+- **Over training:** GRPO's held-out-math routing change stays at the floor (2.26–2.42%) through step 98, reaches
+  2.6% at step 211 and 3.2% at step 454, i.e. it starts moving only once the reward does (section 1), and it is still
+  rising at the last available checkpoint.
 
 ## 4. Parameter change (Fig. 13, `results/param_diff/sft_grpo/param_diff_modules.csv`)
 
