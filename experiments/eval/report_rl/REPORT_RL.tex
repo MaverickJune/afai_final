@@ -203,8 +203,10 @@ MMLU-Pro      & 3,952 $\to$ 3,361   & 9.0 $\to$ 5.2   & 3.4 $\to$ 6.5   & 76.9 $
         (17 $\to$ 11--13\%, 29 $\to$ 19\%), and the no-answer rate with it; accuracy among the answered samples is unchanged. The extra correct
         answers come from responses that used to run out of tokens, the benchmark echo of the training curve. pass@16 rises on AIME 2026 (77 $\to$ 83)
         and HMMT (45 $\to$ 55).
-  \item \textbf{MMLU/MMLU-Pro fall 1.4/2.6 points, and this is an answer-format effect, not forgetting.} The no-answer rate rises by the same
-        amount (0.9 $\to$ 2.2\%, 3.4 $\to$ 6.5\%) and accuracy among answered questions is unchanged (84.9 $\to$ 84.7, 76.9 $\to$ 76.6). The drop is
+  \item \textbf{MMLU/MMLU-Pro fall 1.4/2.6 points. This is a real loss of score, caused by an answer-format habit rather than by forgetting.}
+        Unanswered questions count as wrong, so the drop stands. Diagnostically, the no-answer rate rises by the same amount
+        (0.9 $\to$ 2.2\%, 3.4 $\to$ 6.5\%) while accuracy on the questions that do get a letter is unchanged (84.9 $\to$ 84.7, 76.9 $\to$ 76.6),
+        i.e.\ the model has not lost knowledge; it fails to state its choice in the required form. The drop is
         concentrated in the \emph{mathematical} subjects (MMLU elementary mathematics $-22$, high-school mathematics $-20$, college mathematics $-8$;
         MMLU-Pro math $-14$, physics $-5$); the 40 non-quantitative MMLU subjects move by $-3.4$ to $+5.9$ with mean $\approx 0$. In the per-sample
         outputs, the GRPO model's ``no answer'' on these questions is almost always a \texttt{\textbackslash boxed\{\}} containing the computed
@@ -343,7 +345,7 @@ Largest update / median           & 1.3 & \up{1.9} \\
   \item \textbf{Behaviour}: SFT added capability and a new output style (4--6$\times$ longer answers, +33 points on AIME); GRPO on top raised in-distribution
         accuracy by 12 points with no change in length or style, converting unsolved prompts into reliably solved ones. On benchmarks
         at step 454 this shows as +0.2 to +5 points on math (within noise), a third less truncation on the contests, and a 1--3 point MMLU
-        drop that is purely a ``box the number'' formatting habit on math multiple-choice.
+        drop (a real loss of score) caused by a ``box the number'' formatting habit on math multiple-choice, not by forgetting.
   \item \textbf{Predictions}: SFT shifted next-token predictions by 0.2--0.3 nats everywhere, most on non-math text; GRPO by $\sim$0.01 on math text and
         $\sim$0.001 elsewhere.
   \item \textbf{Mechanism}: both stages write to the same places (experts evenly over depth, router in the last layers, no localisation to math experts),

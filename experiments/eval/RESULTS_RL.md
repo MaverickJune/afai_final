@@ -305,9 +305,11 @@ Response statistics, SFT step 976 → GRPO step 454:
   among the answered samples is unchanged (±3 points, noise at n = 30), i.e. the extra correct answers come from
   responses that previously ran out of tokens, not from solving harder problems. pass@16 rises on AIME 2026
   (77 → 83%) and HMMT (45 → 55%) and is flat on AIME 2024.
-- **MMLU / MMLU-Pro fall by 1.4 / 2.6 points, and this is entirely an answer-format effect, not forgetting.**
-  The no-answer rate rises by the same amount (0.9 → 2.2%, 3.4 → 6.5%), and accuracy among answered questions is
-  unchanged (84.9 → 84.7%, 76.9 → 76.6%). The drop is concentrated in the *mathematical* MMLU subjects: elementary
+- **MMLU / MMLU-Pro fall by 1.4 / 2.6 points. This is a real loss of score; its cause is an answer-format habit,
+  not forgetting.** Unanswered questions count as wrong, so the drop stands as reported. Diagnostically, the no-answer
+  rate rises by the same amount (0.9 → 2.2%, 3.4 → 6.5%), while accuracy on the questions that do get a letter is
+  unchanged (84.9 → 84.7%, 76.9 → 76.6%): the model has not lost knowledge, it fails to state its choice in the
+  required form. The drop is concentrated in the *mathematical* MMLU subjects: elementary
   mathematics −22 points, high-school mathematics −20, college mathematics −8 on MMLU; math −14, physics −5 on
   MMLU-Pro; the 40 non-quantitative MMLU subjects move by −3.4 to +5.9 with mean ≈ 0. In the per-sample outputs
   (`$SCR/eval/bench/sft_grpo_final/mmlu*.samples.jsonl`) the GRPO model's "no answer" on these questions is almost
@@ -353,9 +355,10 @@ optimizer step; the SFT stage's final values (step 976) are in `RESULTS_SFT.md` 
 6. **Benchmarks** (section 6, step 454 vs. SFT step 976). Math: +0.2 (MATH-500), +1.2 (GSM8K), +2.9 (AIME 2024),
    +5.4 (AIME 2026), +1.3 (HMMT) points, each within its confidence interval; on the contests GRPO shortens responses
    13–14% and cuts truncation by a third, with pass@16 76.7 → 83.3% (AIME 2026) and 45.5 → 54.5% (HMMT). MMLU −1.4
-   and MMLU-Pro −2.6 points, fully explained by a higher no-answer rate on *math* multiple-choice questions (the
-   model boxes the number instead of the letter); accuracy among answered questions is unchanged (84.9 → 84.7%,
-   76.9 → 76.6%), and non-quantitative subjects do not move.
+   and MMLU-Pro −2.6 points (a real loss of score), caused by a higher no-answer rate on *math* multiple-choice
+   questions (the model boxes the number instead of the letter); accuracy on the questions that get a letter is
+   unchanged (84.9 → 84.7%, 76.9 → 76.6%), and non-quantitative subjects do not move, so it is a format habit, not
+   forgetting.
 
 Reading 1–5 together: on this MoE, GRPO after SFT behaves as "amplify" in every measurement (large accuracy gain,
 tiny and domain-confined changes to predictions, routing and weights), and SFT as "replace" (large, non-domain-
