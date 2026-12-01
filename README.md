@@ -26,6 +26,8 @@ analysis uses a conda env. Setup is in `env_guide.txt` / `SETUP.md`. Submit from
 # training (8 GPUs): data prep -> small mechanics test -> full run
 sbatch jobs/prep_openr1_sft.sbatch;  sbatch jobs/test_sft_ckpt_tiny.sbatch;  sbatch jobs/sft_openr1_30b.sbatch
 sbatch jobs/prep_openr1_grpo.sbatch; sbatch jobs/test_grpo_ckpt_tiny.sbatch; sbatch jobs/grpo_openr1_30b.sbatch
+# GRPO beyond 976 steps, continuing the finished run (experiments/grpo_openr1math_idx3k0/SETTINGS.md, "Extension")
+sbatch jobs/restore_grpo_ext.sbatch <copy of $SCR>;     GRPO_TOTAL_STEPS=1952 sbatch jobs/grpo_openr1_30b.sbatch
 
 # evaluation (1 GPU or CPU per job), for run "sft" (or "grpo")
 sbatch jobs/prep_eval_bench.sbatch                      # benchmarks + probe texts

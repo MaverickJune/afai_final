@@ -10,6 +10,7 @@
 #   ./jobstat.sh eff   JOBID     CPU / memory efficiency of a finished job (seff)
 #   ./jobstat.sh sft             progress of the OpenR1 SFT run: steps done / 976, loss, step time, ETA, checkpoints
 #   ./jobstat.sh grpo            progress of the OpenR1 GRPO run: steps done / 976, reward, step time, ETA, checkpoints
+#                                (extension: GRPO_TOTAL_STEPS=1952 ./jobstat.sh grpo)
 #   ./jobstat.sh watch [SEC]     refresh the job list every SEC seconds (default 60; Ctrl-C to stop)
 #
 # Cancel a job yourself with:  scancel JOBID
@@ -19,8 +20,12 @@ LOGS=$PROJ/logs
 SCR=${SCR:-$HOME/scratch_pi_lz484/$USER}
 SFT_RUN=${SFT_RUN:-$SCR/runs/sft_openr1math_idx3k1_qwen3_30b_a3b_base}
 SFT_TOTAL_STEPS=976
-GRPO_RUN=${GRPO_RUN:-$SCR/runs/grpo_openr1math_idx3k0_qwen3_30b_a3b_base}
-GRPO_TOTAL_STEPS=976
+GRPO_TOTAL_STEPS=${GRPO_TOTAL_STEPS:-976}   # > 976: the extension run (GRPO_TOTAL_STEPS=1952 ./jobstat.sh grpo)
+if [ "$GRPO_TOTAL_STEPS" = 976 ]; then
+    GRPO_RUN=${GRPO_RUN:-$SCR/runs/grpo_openr1math_idx3k0_qwen3_30b_a3b_base}
+else
+    GRPO_RUN=${GRPO_RUN:-$SCR/runs/grpo_openr1math_idx3k0_qwen3_30b_a3b_base_ext}
+fi
 
 # One-line description of a job: first comment line after the #SBATCH header of its script.
 describe() {   # $1 = command path from squeue/sacct, $2 = job name

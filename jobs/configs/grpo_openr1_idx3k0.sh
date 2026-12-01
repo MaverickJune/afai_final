@@ -8,7 +8,23 @@
 GRPO_NAME=grpo_openr1math_idx3k0_qwen3_30b_a3b_base
 GRPO_DATA_DIR=$SCR/data/openr1_math_grpo
 GRPO_DATA=$GRPO_DATA_DIR/openr1_math_default_train_idx3k0_grpo.jsonl
-GRPO_RUN=${GRPO_RUN:-$SCR/runs/$GRPO_NAME}
+GRPO_DATA_SHA256=869b7ec9169f4978345ed85342ca01901d552404447a2502fd46227f34cdcbea   # prep_openr1_grpo output
+
+# Total optimizer steps. 976 (default) = 1 epoch = the finished run. A larger total (1952 = 2 epochs, 2928 = 3) is an
+# EXTENSION: it continues the finished run from its step-976 full checkpoint, same recipe, in its own run dir
+# $GRPO_EXT_RUN (seeded once by jobs/restore_grpo_ext.sbatch). A later, larger total continues the same dir
+# (1952 -> 2928). Constant LR, no warm-up: the extension is the same trajectory as one longer run.
+# See SETTINGS.md "Extension beyond 976 steps".
+GRPO_TOTAL_STEPS=${GRPO_TOTAL_STEPS:-976}
+GRPO_EXT_RUN=${GRPO_EXT_RUN:-$SCR/runs/${GRPO_NAME}_ext}
+if [ "$GRPO_TOTAL_STEPS" = 976 ]; then
+    GRPO_RUN=${GRPO_RUN:-$SCR/runs/$GRPO_NAME}
+elif [ "$GRPO_TOTAL_STEPS" -gt 976 ] 2>/dev/null; then
+    GRPO_RUN=$GRPO_EXT_RUN
+else
+    echo "GRPO_TOTAL_STEPS=$GRPO_TOTAL_STEPS: use 976 (the finished run) or a larger total (extension)" >&2
+    return 1
+fi
 
 # Environment for jobs/lib/run_30b.sh and jobs/lib/sft_ckpt.py (passed with `slime_exec env ...`).
 # sft_ckpt.py drives both the SFT and the GRPO run; its variables keep the SFT_ prefix.
@@ -26,7 +42,7 @@ GRPO_ENV=(
     SFT_CKPT_DIR="$GRPO_RUN"
     SFT_N_LOG_CKPTS=10
     SFT_SAVE_MARGIN_MIN=45
-    PASS_ENV="SFT_CKPT_DIR SFT_N_LOG_CKPTS JOB_END_EPOCH SFT_SAVE_MARGIN_MIN SFT_STOP_AFTER_STEP"
+    PASS_ENV="SFT_CKPT_DIR SFT_N_LOG_CKPTS SFT_LOG_STEPS SFT_FULL_EVERY JOB_END_EPOCH SFT_SAVE_MARGIN_MIN SFT_STOP_AFTER_STEP"
 )
 
 # Extra train.py arguments (override run_30b.sh defaults; argparse keeps the last occurrence).
@@ -40,3 +56,18 @@ GRPO_ARGS=(
     --save-hf "$GRPO_RUN/hf_ckpts/_rollout_{rollout_id}"   # path is a placeholder; sft_ckpt.py picks hf_ckpts/step_NNNNN
     --custom-megatron-init-path sft_ckpt.actor_init
 )
+
+# Extension only (later entries win: `env` keeps the last assignment, argparse the last occurrence).
+if [ "$GRPO_TOTAL_STEPS" != 976 ]; then
+    GRPO_ENV+=(
+        NUM_EPOCH=                        # length = NUM_ROLLOUT steps; epochs 2, 3 reshuffle the same prompts
+        NUM_ROLLOUT="$GRPO_TOTAL_STEPS"
+        SFT_LOG_STEPS="$(seq -s, 1220 244 "$GRPO_TOTAL_STEPS")"   # HF weights every quarter epoch, + the final step
+        SFT_FULL_EVERY=244                # full checkpoint at the same steps (job 29996650 died at step ~641 with none)
+    )
+    GRPO_ARGS+=(
+        # The checkpoint's LR scheduler was built for 976 steps; without this Megatron asserts on the mismatch
+        # (OptimizerParamScheduler._check_and_set). LR stays constant 1e-6, weight decay constant 0.1.
+        --override-opt-param-scheduler
+    )
+fi

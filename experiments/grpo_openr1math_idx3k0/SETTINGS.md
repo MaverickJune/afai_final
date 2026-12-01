@@ -88,6 +88,34 @@ every step's 32 prompts are new to the model.
 Logs: `ckpt_log.jsonl` (every save with timings), `jobs.log` (one line per Slurm job), `STATUS`.
 Implementation: `jobs/lib/sft_ckpt.py` (shared with the SFT run); GRPO mechanics tested by `jobs/test_grpo_ckpt_tiny.sbatch`.
 
+## Extension beyond 976 steps (`GRPO_TOTAL_STEPS`)
+
+Why: the training reward was still rising at step 976 (+0.9 ± 0.5 points per 100 steps over steps 501–976, from
+job 30110168's log), so the run may be undertrained. The extension continues the **same run with the same recipe**:
+it resumes the step-976 full checkpoint (weights, Adam state, RNG, data cursor). With a constant LR and no warm-up
+this is the same trajectory as one longer run, so the 976-step results stay valid as its step-976 point.
+
+| | |
+|---|---|
+| Length | `GRPO_TOTAL_STEPS=1952` (2 epochs), then optionally `2928` (3 epochs, ≈ slime's example length of 3000 steps) in the same run dir |
+| Run dir | `$SCR/runs/grpo_openr1math_idx3k0_qwen3_30b_a3b_base_ext` (`GRPO_EXT_RUN`); the finished run's dir is not written |
+| Data order | epoch 2 starts with the 13 prompts left over from epoch 1, then a new shuffle of all 31,245 rows (`random.Random(42 + 1)`; epoch 3: `42 + 2`). Prompts repeat from step 977 on, so the training reward there is no longer on unseen prompts: judge progress by benchmarks of the saved checkpoints |
+| Checkpoints | HF weights and the full checkpoint every 244 steps (a quarter epoch): 1220, 1464, 1708, 1952 (…, 2928) (`SFT_LOG_STEPS`, `SFT_FULL_EVERY`). Steps 1–976 are linked into `hf_ckpts/` from the finished run |
+| LR scheduler | `--override-opt-param-scheduler`: the checkpoint's scheduler was built for 976 steps, and Megatron asserts on the mismatch otherwise. Values unchanged: LR 1e-6 constant, weight decay 0.1 constant |
+| Everything else | as above |
+
+Steps (from the repo root):
+1. `sbatch jobs/restore_grpo_ext.sbatch <copy of $SCR>` (CPU): restores on scratch what the 30-day purge removed
+   (base model, base torch_dist, prompts; checked by file size and the prompts' sha256) and seeds the run dir with the
+   finished run's full checkpoint. Our copy: `/nfs/roberts/project/pi_bk469/ss2884/af_final` (only read).
+2. `sbatch jobs/test_grpo_ckpt_tiny.sbatch` (1 GPU, devel): its phase C runs the same extension on the tiny model
+   (restore → continue 6 → 10 steps); step 0b dry-runs the real 30B extension arguments.
+3. `GRPO_TOTAL_STEPS=1952 sbatch jobs/grpo_openr1_30b.sbatch`; after a time-limit stop, submit the same command again.
+   ~41 h on 8× B200 at the late step time (151 s); progress: `GRPO_TOTAL_STEPS=1952 ./jobstat.sh grpo`.
+
+Scratch space: the copied checkpoint (399 GB) plus a second one while each new full checkpoint is written (the older
+is deleted after the new one succeeds), plus 57 GB per HF checkpoint: about 1 TB at the peak.
+
 ## Choices made without a spec (change in the config file if needed)
 
 From slime's Qwen3-30B-A3B GRPO example (`scripts/run-qwen3-30B-A3B.sh`): LR 1e-6 constant, β2 0.98, weight decay 0.1,
