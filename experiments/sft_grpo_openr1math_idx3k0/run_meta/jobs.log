@@ -1,0 +1,6 @@
+job 30923748 (jobs/configs/sft_grpo_openr1_idx3k0.sh) on a1116u13n01.mghpcc.ycrc.yale.edu NVIDIA B200 x8
+  start Sat Nov  7 03:45:27 PM EST 2026  end limit Mon Nov  9 03:45:25 PM EST 2026  repo 847a2cf
+job 30923749 (jobs/configs/sft_grpo_openr1_idx3k0.sh) on a1116u09n01.mghpcc.ycrc.yale.edu NVIDIA B200 x8
+  start Tue Nov 17 07:25:19 PM EST 2026  end limit Thu Nov 19 07:25:18 PM EST 2026  repo 797cf44
+job 35124193 (jobs/configs/sft_grpo_openr1_idx3k0.sh) on a1116u25n01.mghpcc.ycrc.yale.edu NVIDIA B200 x8
+  start Wed Dec  2 10:58:32 AM EST 2026  end limit Fri Dec  4 10:58:30 AM EST 2026  repo 8401af7

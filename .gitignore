@@ -3,4 +3,6 @@ logs/*
 __pycache__/
 *.pyc
 experiments/eval/raw/
-data/
+data/*
+!data/eval_bench/
+!data/openr1_math_grpo/

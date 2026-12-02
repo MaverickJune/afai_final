@@ -1,0 +1,6 @@
+Backup of the SFT run's weights-only HF checkpoints (the files the analysis reads).
+source:  /home/wb379/scratch_pi_lz484/wb379/runs/sft_openr1math_idx3k1_qwen3_30b_a3b_base
+date:    Mon Oct 26 11:44:27 PM EDT 2026   job 30931148   repo c176828
+copied:  hf_ckpts/{step_00001 step_00002 step_00005 step_00010 step_00021 step_00046 step_00098 step_00211 step_00454 step_00976} and ckpt_log.jsonl jobs.log resolved_args_29366121_20261013_101310.json STATUS train_args_20261012_225139.txt train_args_20261012_225345.txt train_args_20261013_101222.txt
+skipped: ckpt/ (full Megatron checkpoint incl. optimizer state, resume-only)
+check:   cd <this dir> && sha256sum -c SHA256SUMS
