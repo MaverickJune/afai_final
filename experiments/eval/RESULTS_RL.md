@@ -24,7 +24,7 @@ the second job reached disk. What is available:
 | Per-step training metrics, steps 1–976 | complete (parsed from the two job logs: reward, response length, truncation, KL to the SFT model, entropy, grad norm, …) |
 | Weights-only HF checkpoints at steps 1, 2, 5, 10, 21, 46, 98, 211, **454** | on scratch (57 GB each; expire ~Dec 7–9 under the 30-day purge) |
 | HF checkpoint at step 976 | **lost** (never written) |
-| Full Megatron checkpoint at step 541 | on scratch (399 GB), resumable; a resume (job 35124193) was started Dec 2 and cancelled by hand at step 548, since it would have finished after the deadline |
+| Full Megatron checkpoint at step 541 | on scratch (399 GB), resumable |
 | HF checkpoints at steps 10–454 | also backed up to the project directory (`/nfs/roberts/project/pi_lz484/wb379/`, 6 × 57 GB) |
 
 So the checkpoint analyses (sections 2–5) cover steps 1–454, i.e. **47% of the epoch**, and the last analysable model
