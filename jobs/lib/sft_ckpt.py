@@ -24,7 +24,9 @@ Environment (forward to Ray with PASS_ENV):
   SFT_N_LOG_CKPTS        number of weights-only checkpoints (default 10)
   JOB_END_EPOCH          unix time when the Slurm job is killed (time-based full save off if unset)
   SFT_SAVE_MARGIN_MIN    minutes reserved for the full save + shutdown (default 45)
-  SFT_STOP_AFTER_STEP    testing only: force full save + stop after this optimizer step
+  SFT_STOP_AFTER_STEP    stop after this optimizer step (with a save, see SFT_STOP_SAVE)
+  SFT_STOP_SAVE          what the stop step writes: full (default, resumable Megatron ckpt), hf (weights only,
+                         no resume point beyond the previous full ckpt; avoids the host-OOM of full+HF), both
 """
 
 import json
@@ -99,6 +101,8 @@ class _Schedule:
         self.job_end = float(os.environ["JOB_END_EPOCH"]) if os.environ.get("JOB_END_EPOCH") else None
         self.margin = 60 * float(os.environ.get("SFT_SAVE_MARGIN_MIN", "45"))
         self.stop_after = int(os.environ["SFT_STOP_AFTER_STEP"]) if os.environ.get("SFT_STOP_AFTER_STEP") else None
+        self.stop_save = os.environ.get("SFT_STOP_SAVE", "full")  # what the SFT_STOP_AFTER_STEP step writes
+        assert self.stop_save in ("full", "hf", "both"), self.stop_save
         self.log_steps = None
         self.last_time = time.time()
         self.max_step_time = 0.0
@@ -126,13 +130,17 @@ class _Schedule:
             # Room for: up to two more steps, the full save itself, and shutdown margin.
             needed = 2 * self.max_step_time + (self.full_save_time or 0) + self.margin
             time_up = self.job_end - now < needed
-        if self.stop_after is not None and step >= self.stop_after:
+        stop_hit = self.stop_after is not None and step >= self.stop_after
+        if stop_hit:
             time_up = True
+            if self.stop_save in ("hf", "both"):
+                want_hf = True
         # The last step saves the HF weights only. Job 30923749 (SFT -> GRPO) was OOM-killed on the host while doing
         # the full Megatron save and the HF export together at step 976; a full checkpoint is of no use after the
         # last step anyway. To end a run with a full checkpoint as well, stop one step early (SFT_STOP_AFTER_STEP=975)
         # and resume with a second job for the final step.
-        return step, want_hf, time_up and not last, (time_up and not last)
+        want_full = time_up and not last and not (stop_hit and self.stop_save == "hf")
+        return step, want_hf, want_full, (time_up and not last)
 
 
 def _prune_full_checkpoints(save_dir: Path, keep_rollout_id: int):

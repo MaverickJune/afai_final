@@ -45,9 +45,10 @@ echo "job ends at $(date -d @"$JOB_END_EPOCH")"
     echo "  start $(date)  end limit $(date -d @"$JOB_END_EPOCH")  repo $(git rev-parse --short HEAD 2>/dev/null || echo unknown)"
 } >> "$GRPO_RUN/jobs.log"
 
-# SFT_STOP_AFTER_STEP=N (sbatch --export=ALL,SFT_STOP_AFTER_STEP=N): stop with a full checkpoint after step N.
+# SFT_STOP_AFTER_STEP=N (sbatch --export=ALL,SFT_STOP_AFTER_STEP=N): stop after step N with a full checkpoint
+# (SFT_STOP_SAVE=hf: weights-only HF checkpoint instead, e.g. to extend a run by a few steps for analysis).
 slime_exec env "${GRPO_ENV[@]}" JOB_END_EPOCH="$JOB_END_EPOCH" RAY_CPUS="$SLURM_CPUS_PER_TASK" \
-    ${SFT_STOP_AFTER_STEP:+SFT_STOP_AFTER_STEP="$SFT_STOP_AFTER_STEP"} \
+    ${SFT_STOP_AFTER_STEP:+SFT_STOP_AFTER_STEP="$SFT_STOP_AFTER_STEP"} ${SFT_STOP_SAVE:+SFT_STOP_SAVE="$SFT_STOP_SAVE"} \
     bash jobs/lib/run_30b.sh grpo "$GRPO_RUN" "${GRPO_ARGS[@]}"
 
 echo "STATUS: $(cat "$GRPO_RUN/STATUS" 2>/dev/null || echo missing)"
