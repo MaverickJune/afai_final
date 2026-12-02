@@ -32,6 +32,10 @@ is step 454. Section 1 covers the whole run. The training curves show that the m
 most of the reward gain of the run (section 1), but the KL/entropy curves show it keeps moving after that, so
 numbers at step 454 are a lower bound on the stage's total effect.
 
+Training was stopped here (Dec 2): re-running the lost end of the epoch would have cost another ~2 days on
+8 GPUs after a multi-day queue wait, and the group's project storage is at its quota, so no further checkpoint
+could have been kept. Step 454 is the final analysed checkpoint of this stage.
+
 Scratch was also purged on Nov 16/23 (base model, the SFT run's scratch checkpoints, benchmark data, earlier eval
 outputs). The SFT checkpoints are in the project backup; the eval registry (`jobs/configs/eval.sh`) now points there.
 

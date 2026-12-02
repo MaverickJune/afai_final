@@ -62,7 +62,7 @@ at steps 1, 2, 5, 10, 21, 46, 98, 211, 454, 976, plus one full resumable checkpo
 Evaluation: run name `sft_grpo` in `jobs/configs/eval.sh` (changes measured against SFT step 976), benchmarks
 `sbatch jobs/eval_bench.sbatch sft_grpo_final`.
 
-## What happened (status, Nov 29)
+## What happened (status, Dec 2)
 
 | Job | Steps | Dates | Hardware | Outcome |
 |---|---|---|---|---|
@@ -75,3 +75,8 @@ The last analysable model is therefore step 454 (47% of the epoch). The final sa
 the HF export at the same step; the HF export gathers the whole model on the CPU side on top of the training actors
 and the optimizer's CPU states, which is the likely cause of the host OOM (the step-542 save was full-only and fine).
 Analysis: `experiments/eval/RESULTS_RL.md`.
+
+**Decision (Dec 2):** training of this run was stopped at this point. Reproducing the lost final checkpoint would
+have required another ~2 days on 8 GPUs after a multi-day queue wait, and the group's project fileset is at 100% of
+its quota, so no further checkpoint could have been kept. The step-454 model is therefore the final analysed
+checkpoint of the GRPO stage; the training curves (steps 1–976) are complete.
