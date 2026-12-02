@@ -62,16 +62,17 @@ at steps 1, 2, 5, 10, 21, 46, 98, 211, 454, 976, plus one full resumable checkpo
 Evaluation: run name `sft_grpo` in `jobs/configs/eval.sh` (changes measured against SFT step 976), benchmarks
 `sbatch jobs/eval_bench.sbatch sft_grpo_final`.
 
-## What happened (status, Nov 29)
+## What happened (status, Dec 2)
 
 | Job | Steps | Dates | Hardware | Outcome |
 |---|---|---|---|---|
 | 30923748 | 1–542 | Nov 7–9 (46.9 h) | 8× B200 | stopped near the time limit as designed: full checkpoint `ckpt/iter_0000541`, STATUS `needs_resume after step 542` |
 | 30923749 | 543–976 | Nov 17–19 (39.5 h) | 8× B200 | trained to the last step; **killed by Slurm (host RAM, 1000 GB) while writing the final checkpoints** at 10:46–10:52 on Nov 19. `ckpt/iter_0000975/` is empty, `hf_ckpts/step_00976` was never created, STATUS unchanged |
+| 35124193 (+35124194 for the final HF-only save) | 543–548 | queued Nov 29, ran Dec 2 10:58–11:57 | 8× H200 | **cancelled deliberately at step 548** (would have finished ~Dec 4, after the Dec 2 deadline, for one extra checkpoint); the dependent save job was cancelled with it |
 
 Available afterwards: the per-step training metrics of all 976 steps (parsed from both job logs into
 `train_metrics/train_metrics.csv`), the nine HF checkpoints at steps 1–454, and the full checkpoint at step 541.
-The last analysable model is therefore step 454 (47% of the epoch). The final save runs the full Megatron save and
+The last analysable model is therefore step 454 (47% of the epoch); the resume attempt on Dec 2 was stopped by hand after one hour (see table), so this remains final. The final save runs the full Megatron save and
 the HF export at the same step; the HF export gathers the whole model on the CPU side on top of the training actors
 and the optimizer's CPU states, which is the likely cause of the host OOM (the step-542 save was full-only and fine).
 Analysis: `experiments/eval/RESULTS_RL.md`.

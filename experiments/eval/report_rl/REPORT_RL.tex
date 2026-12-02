@@ -355,7 +355,8 @@ Largest update / median           & 1.3 & \up{1.9} \\
 
 \section{Limitations}
 \begin{itemize}
-  \item \textbf{The step-976 checkpoint was lost} (host OOM during the final save); the last analysable model is step 454, after the main reward jump but
+  \item \textbf{The step-976 checkpoint was lost} (host OOM during the final save; a resume from step 541 was started on Dec 2 and stopped by hand
+        after one hour, as it could not finish before the deadline); the last analysable model is step 454, after the main reward jump but
         before the late entropy drop and half of the KL growth. Checkpoint results are lower bounds on the stage's full effect; the training curves cover the whole run.
   \item One run, one seed; training reward is in-distribution (new prompts, temperature 1.0, 16k cap), not a benchmark. Routing differences below
         $\sim$2.5\% are noise and GRPO's sit only $\sim$1 point above it.
