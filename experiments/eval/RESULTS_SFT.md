@@ -87,7 +87,7 @@ The two parts don't add up exactly: they are overlaps of sets, not additive shar
 
 ---
 
-## 3. Parameter change (Figs. 4–5, `results/param_diff/sft/param_diff_modules.csv`)
+## 3. Parameter change (Figs. 4–5, `figures/compare/c6`, `results/param_diff/sft/param_diff_modules.csv`)
 
 **What is measured.** For every weight matrix: the relative change ‖W_SFT − W_base‖ / ‖W_base‖, the paper's
 "normalised Frobenius norm". For experts, the 128 experts of a layer are pooled.
@@ -104,6 +104,11 @@ The two parts don't add up exactly: they are overlaps of sets, not additive shar
   - **the router changes little early and much more late:** 0.44% in layers 0–11, 1.2% in layers 36–47, up to 1.6% at
     layer 46. This agrees with the routing result: late-layer routers are the ones that learn;
   - layer 0 attention (k, v) is an outlier with the largest change in its column.
+- **Which layers change most overall (`experiments/eval/figures/compare/c6`):** no layer stands out. With all weight
+  matrices of a layer pooled (attention, router, experts; the experts are ~97% of them), the change at step 976 ranges
+  only from 0.70% to 0.85% (1.2×; median layer 0.76%). Largest: layer 0 (0.85%), then layers 35, 37, 34 and 23
+  (0.80%). Smallest: layers 6, 45, 46, 7 and 47 (0.70–0.71%). The clear depth effect is the router's: layer 46's
+  router changes 2.6× as much as the median layer's (1.6% vs 0.61%), and layer 0's the least (0.32%).
 
 ---
 
@@ -198,7 +203,8 @@ Behaviour of the responses (base → SFT):
 2. ~14–16% of expert-routing decisions change. ~95%+ of that is caused by changed hidden states, not by the router
    weights, which matter only in the last layers (up to ~7%).
 3. Weights change ~0.7–0.9% (relative). Expert MLPs change evenly across depth (unlike the dense-model finding of
-   mid-layer emphasis); the router changes mostly in late layers.
+   mid-layer emphasis); the router changes mostly in late layers. No layer stands out as a whole (0.70–0.85% per
+   layer); the largest per-layer contrast is the router of layer 46 (2.6× the median layer's).
 4. Expert updates are distributed over all experts that math text uses. They are not localized to the most
    math-specialized experts; only general-text-only experts get smaller updates.
 5. Math accuracy rises sharply (MATH-500 75 → 91%, AIME 2026 11 → 46%), pass@16 rises too (33 → 77% on AIME 2026),

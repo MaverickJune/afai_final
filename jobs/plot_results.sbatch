@@ -10,7 +10,7 @@
 # eval_specialization); without it figure 6 is skipped and the existing file is kept.
 # usage: sbatch jobs/plot_results.sbatch [RUN ...]
 #   RUN: sft | grpo | grpo_sft | grpo_sft_vs_Qwen3-30B-A3B-Base   one run vs its reference (figures fig1..fig8)
-#        compare                                                  all runs on shared axes  (figures c1..c5)
+#        compare                                                  all runs on shared axes  (figures c1..c6)
 #   default: every run with results in experiments/eval/results/probe/, then compare
 set -eo pipefail
 source jobs/slime_common.sh

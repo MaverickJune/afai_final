@@ -18,7 +18,7 @@ The measures are defined in `RESULTS_SFT.md` (sections 1–5) and `PLAN.md`; the
 | SFT (reference, colleague's run) | SFT steps | base model | `sft` |
 
 Figures: `experiments/eval/figures/<folder>/` (fig1–fig8 per comparison) and `experiments/eval/figures/compare/`
-(c1–c5, all comparisons on shared axes). Numbers: `experiments/eval/results/`.
+(c1–c6, all comparisons on shared axes). Numbers: `experiments/eval/results/`.
 
 **Status (Nov 16):** all analyses are complete for both stages. Benchmarks are complete for GRPO final and
 GRPO → SFT final (math + MMLU + MMLU-Pro). GPQA was not run (gated dataset). SFT-from-base MMLU / MMLU-Pro is still
@@ -102,7 +102,7 @@ counterfactual split defined in `RESULTS_SFT.md` section 2):
 
 ---
 
-## 3. Parameter change (`figures/compare/c3`, per-run fig4–5, `results/param_diff/*/param_diff_modules.csv`)
+## 3. Parameter change (`figures/compare/c3`, `c6`, per-run fig4–5, `results/param_diff/*/param_diff_modules.csv`)
 
 Relative change ‖ΔW‖ / ‖W_ref‖ at step 976, mean over the 48 layers (%):
 
@@ -125,9 +125,18 @@ Relative change ‖ΔW‖ / ‖W_ref‖ at step 976, mean over the 48 layers (%)
   - **the LM head barely changes** (0.027%, the same as the embedding). SFT changes the LM head 3× more than its
     embedding (0.78%); the SFT/GRPO ratio is ~29× for the LM head vs 8–10× elsewhere. SFT rewrites the output layer,
     GRPO does not.
+- **Which layers change most overall (`figures/compare/c6`; each run divided by its median layer):**
+  - with all weight matrices of a layer pooled (attention, router, experts; the experts are ~97% of them), GRPO's
+    change ranges from 0.066% to 0.104% (1.6×; median layer 0.094%). Largest: layers 23, 13, 22, 25 and 0
+    (0.102–0.104%). **The five smallest are exactly the last five layers, 43–47** (0.066–0.075%, 20–30% below the
+    median layer), the same layers whose routers change most. SFT from base has no such drop (0.70–0.85%, 1.2×;
+    largest layer 0, smallest layers 6, 45, 46, 7, 47);
+  - **the router's depth profile is the same in GRPO and SFT** (correlation 0.995 over the 48 layers): smallest in
+    layer 0, largest in layer 46 (2.5× the median layer's router in GRPO, 2.6× in SFT).
 - **SFT after GRPO changes the weights like SFT from base:** at step 976 every module agrees within ~0.01
   percentage points, and the trajectories coincide from step ~21 on (the blue and green lines in c3 overlap; before
-  that, SFT after GRPO moves slightly faster).
+  that, SFT after GRPO moves slightly faster). The per-layer profile is the same too (correlation with SFT from base
+  0.997 for whole layers, 1.000 for the router).
 - **GRPO's weight change survives SFT: SFT neither undoes nor reinforces it.** From the squared norms
   ‖total‖² = ‖ΔGRPO‖² + ‖ΔSFT‖² + 2‖ΔGRPO‖‖ΔSFT‖·cos, the cosine between GRPO's update and the following SFT update
   is −0.004 over all layer weights, and |cos| ≤ 0.01 for every attention, router and expert module type. A strongly
@@ -242,6 +251,9 @@ Behaviour of the responses (base and SFT: `RESULTS_SFT.md`):
    undo a third to a half of GRPO's KL on held-out math and general text.
 5. Neither GRPO nor SFT concentrates its updates on math-specialized experts. Both give smaller updates only to
    experts rarely used on math; GRPO follows math usage slightly more closely (+0.43 vs +0.35).
+6. No layer stands out in either method: whole-layer change varies 1.2× (SFT) and 1.6× (GRPO) across the 48 layers.
+   Both change the router most in the last layers, with the same depth profile (peak at layer 46). GRPO's one
+   depth-specific difference: the last five layers' weights change 20–30% less than its median layer.
 
 ## 7. Limitations to state
 

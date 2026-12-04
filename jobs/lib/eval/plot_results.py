@@ -3,7 +3,7 @@
 
 usage: python plot_results.py RESULTS_DIR FIG_DIR RUN [EXPERTS_CSV_GZ]
   RUN = sft | grpo | grpo_sft | grpo_sft_vs_Qwen3-30B-A3B-Base   one run vs its reference -> FIG_DIR/RUN/fig1..fig8
-        compare                                                  all runs on shared axes  -> FIG_DIR/compare/c1..c5
+        compare                                                  all runs on shared axes  -> FIG_DIR/compare/c1..c6
   Figure 6 is skipped when EXPERTS_CSV_GZ does not exist (e.g. the base -> SFT table is on another account's scratch).
 """
 
@@ -119,6 +119,15 @@ def rms_by_group(pdm, mods):
     p["d2"] = p["rms"] ** 2 * p["numel"]
     s = p.groupby("step")[["d2", "numel"]].sum()
     return np.sqrt(s["d2"] / s["numel"])
+
+
+def layer_rel(pdm, mods):
+    """Relative change ||dW|| / ||W_ref|| (%) per layer at the last step, the given modules pooled."""
+    p = pdm[(pdm["step"] == pdm["step"].max()) & (pdm["layer"] >= 0) & pdm["module"].isin(mods) & (pdm["rel"] > 0)]
+    p = p.assign(d2=p["rms"] ** 2 * p["numel"])
+    p = p.assign(w2=p["d2"] / p["rel"] ** 2)
+    s = p.groupby("layer")[["d2", "w2"]].sum()
+    return 100 * np.sqrt(s["d2"] / s["w2"])
 
 
 def save(fig, path):
@@ -319,7 +328,7 @@ def fig_bench(res, out, name, R):
     save(fig, out / "fig8_benchmarks.png")
 
 
-# ---------------------------------------------------------------- all runs on shared axes (c1..c5)
+# ---------------------------------------------------------------- all runs on shared axes (c1..c6)
 
 def compare_series(res, kind):
     """(name, label, colour, linestyle, dataframe-with-step) for every comparison whose results exist."""
@@ -431,6 +440,46 @@ def compare_bench(res, out):
                                           for b, nm in names} for m in models}).to_string())
 
 
+def compare_layers(res, out):
+    """c6: which layers change most by step 976. Each layer's relative change / the median layer of the same run, so
+    SFT and GRPO (~8x apart in size) share one axis; the medians are printed in each panel."""
+    series = [s for s in compare_series(res, "param") if s[0] in ("sft", "grpo")]
+    panels = [("Whole layer (attention + router + experts)", MODS), ("Router", ["router"])]
+    fig, axs = plt.subplots(1, 2, figsize=(11.5, 3.8), sharey=True)
+    for ax, (pname, mods) in zip(axs, panels):
+        notes, peaks = [], {}
+        for name, label, c, ls, pdm in series:
+            y = layer_rel(pdm, mods)
+            med = y.median()
+            ax.plot(y.index, y / med, ls, lw=2, color=c, zorder=3)
+            top = int(y.idxmax())
+            if y[top] / med >= 1.5:  # label only a clear peak
+                peaks[top] = max(peaks.get(top, 0), y[top] / med)
+            notes.append(f"{RUNS[name]['model']} {med:.2g}%")
+            o = y.sort_values(ascending=False)
+            print(f"[c6 {pname} | {label}] median {med:.3f}%  min {o.iloc[-1]:.3f}%  max {o.iloc[0]:.3f}%")
+            print("  largest:  " + ", ".join(f"L{L} {v:.3f}" for L, v in o.head(5).items()))
+            print("  smallest: " + ", ".join(f"L{L} {v:.3f}" for L, v in o.tail(5).items()))
+            print("  layers 0-11 / 12-23 / 24-35 / 36-47: " +
+                  " / ".join(f"{y[(y.index >= a) & (y.index < a + 12)].mean():.3f}" for a in (0, 12, 24, 36)))
+        for top, v in peaks.items():
+            ax.annotate(f"layer {top}", (top, v), xytext=(0, 8), textcoords="offset points", ha="center",
+                        fontsize=8.5, color=INK2)
+        ax.axhline(1, color=MUTED, lw=1, ls="--", zorder=2)
+        ax.set_title(pname, fontsize=10)
+        ax.set_xticks(range(0, 48, 4))
+        ax.set_xlim(-1.5, 48.5)
+        ax.set_xlabel("Layer (0 = first, 47 = last)")
+        ax.text(0.02, 0.97, "1.0 = the run's median layer: " + ", ".join(notes), transform=ax.transAxes, va="top",
+                fontsize=8.5, color=INK2)
+    axs[0].set_ylim(0, axs[0].get_ylim()[1] * 1.08)
+    axs[0].set_ylabel("Relative weight change at step 976\n÷ the run's median layer")
+    fig.tight_layout()
+    legend_top(fig, series, 1.0)
+    panel_title(fig, "Which layers change most from the base model (step 976)", 1.08)
+    save(fig, out / "c6_param_change_by_layer.png")
+
+
 def summary(res):
     """Final-step numbers of every comparison (printed to the log, for the write-up)."""
     rows = []
@@ -461,6 +510,7 @@ def main():
         compare_param(res, out)
         compare_specialization(res, out)
         compare_bench(res, out)
+        compare_layers(res, out)
         summary(res)
         return
     if name not in RUNS:
