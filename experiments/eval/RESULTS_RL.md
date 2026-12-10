@@ -324,12 +324,42 @@ Response statistics, SFT step 976 → GRPO step 454:
   it to multiple-choice math questions too. This is the one measurable side-effect of the GRPO stage, and it is
   confined to the trained domain (math), consistent with the probe-KL result that GRPO's output drift is
   math-specific (§2). On general knowledge there is no regression.
+- **Benchmark data versions (caveat).** Base and SFT were benchmarked in October on MathArena revisions `d2de22f`
+  (AIME 2026) / `02fba4f` (HMMT); the GRPO model in November on `d61f486` / `589a53f` (re-downloaded after the
+  scratch purge; `bench_manifest.json` history). The colleague's comparison of the uploads: AIME 2026 content
+  unchanged, one HMMT problem/answer changed (≈ 3 points of 33). HMMT differences of that size, including part of
+  the pass@16 rise (45.5 → 54.5%), are not interpretable.
+- **Against the colleague's RL-first pipeline** (`teammate/ShuangSong_RESULTS_GRPO_SFT.md` §5; numbers in
+  `results/teammate/bench_summary.csv`): their GRPO → SFT final scores 91.4 / 94.6 / 50.4 / 47.9 / 26.7 / 84.3 / 74.7
+  (MATH-500 / GSM8K / AIME 24 / AIME 26 / HMMT / MMLU / MMLU-Pro) vs. this pipeline's step-454 model 91.5 / 95.4 /
+  52.9 / 51.2 / 27.7 / 82.9 / 71.6: equal within the intervals on math, and both close to SFT alone. The pipeline that
+  ends with SFT keeps the letter format on MMLU (no-answer 0.6 / 3.2%) where this one does not (2.2 / 6.5%). Their
+  GRPO-from-base stage alone reaches 85.7 / 95.1 / 26.9 / 18.5 / 12.3 / 78.9 / 58.2 with short responses.
 - Base → SFT → GRPO as a whole: the SFT stage did almost all of the benchmark work (+16 to +35 points on math,
   +18/+21 on MMLU/MMLU-Pro); GRPO at step 454 adds a few points on math at the cost of a formatting habit on math
   multiple-choice. Step 976 might differ (the entropy drop and half the KL growth happen after step 454), but that
   checkpoint was lost.
 
 ---
+
+## 6b. The two GRPO stages side by side (this run vs. the colleague's GRPO from base)
+
+Colleague's numbers from `teammate/ShuangSong_RESULTS_GRPO_SFT.md` (GRPO from base, 976 steps, 8,192-token cap, vs.
+the base model); this run at step 454 vs. the SFT model. Steps differ where noted.
+
+| | SFT → GRPO (this run, step 454) | GRPO from base (colleague, step 976) |
+|---|---|---|
+| Relative weight change, experts / attention | 0.043% | 0.09 / 0.10% |
+| LM head | 0.017% | 0.027% |
+| KL held-out math / MATH-500 / general | 0.008 / 0.013 / 0.003 | at step 454: 0.023 / 0.056 / 0.020; at 976: 0.045 / 0.138 / 0.036 |
+| Expert choices changed, held-out math (router-weight part) | 3.2%, floor 2.3% (≤ 0.14%) | 6.4% (0.2%) |
+| Update energy in top-10% math experts / rank corr. / Gini | 11% / +0.34 / 0.43 | 11.8% / +0.43 / 0.24 |
+| Growth of the weight change | ~step^0.6–0.7, not saturating | ~step^0.7, not saturating |
+
+Same picture from both starting points: GRPO changes the weights 10–20× less than SFT, leaves the LM head and the
+router weights alone, drifts only on math text, and does not localize to math experts. From the SFT model it is
+smaller still (KL 3–4× lower at the same step). The colleague's SFT-after-GRPO stage matches SFT-from-base on every
+measure, and the first 10–20 SFT steps undo a third to a half of GRPO's KL on held-out and general text.
 
 ## 7. Summary of the GRPO stage (as facts, for your own write-up)
 

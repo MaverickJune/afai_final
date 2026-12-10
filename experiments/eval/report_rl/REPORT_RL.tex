@@ -155,8 +155,9 @@ Steps & Reward & Response tokens & Cut off at 16k & KL to SFT & Entropy & All 8 
 \subsection{Benchmarks: SFT step 976 vs.\ SFT $\to$ GRPO step 454}
 
 \includegraphics[width=\linewidth]{fig16_benchmarks_sft_vs_grpo.png}
-{\small\textbf{Fig.~16.} Left: accuracy (avg@$n$) of the base model, the SFT model and the GRPO model (step 454, the last saved checkpoint).
-Right: share of responses with no \texttt{\textbackslash boxed\{\}} answer, which the grader counts as wrong, for the SFT and GRPO models.}
+{\small\textbf{Fig.~16.} Top: accuracy (avg@$n$) of the base model, the two stages of this pipeline (SFT, SFT $\to$ GRPO step 454) and the two
+stages of the colleague's RL-first pipeline (GRPO from base, GRPO $\to$ SFT; both step 976, numbers from their write-up). Bottom: share of
+responses with no \texttt{\textbackslash boxed\{\}} answer, which the grader counts as wrong.}
 
 \begin{center}
 \footnotesize
@@ -214,7 +215,34 @@ MMLU-Pro      & 3,952 $\to$ 3,361   & 9.0 $\to$ 5.2   & 3.4 $\to$ 6.5   & 76.9 $
         172 of 222). The binary math reward only ever saw numeric answers, so the policy strengthened ``box the value'' and applies it to
         multiple-choice math too. This is the one measurable side-effect of the stage, and it is confined to the trained domain, consistent with
         the math-specific output drift of Sec.~3.3.
+  \item \textbf{Benchmark data versions.} The base and SFT runs were benchmarked in October on the MathArena revisions \texttt{d2de22f} (AIME 2026) and
+        \texttt{02fba4f} (HMMT); the GRPO model in November on \texttt{d61f486} / \texttt{589a53f}, after the scratch purge forced a re-download. The
+        colleague's comparison of the two uploads found the AIME 2026 content unchanged and one HMMT problem or answer changed ($\approx$3 points
+        of 33 questions). HMMT differences of that size between SFT and GRPO, including part of the pass@16 rise, are therefore not interpretable.
 \end{itemize}
+
+\noindent\textbf{The two pipelines' endpoints.} The colleague's RL-first pipeline (base $\to$ GRPO $\to$ SFT, both stages 976 steps, GRPO with an
+8{,}192-token cap) ends within the confidence intervals of this pipeline's step-454 model on every math benchmark, and both end close to SFT alone.
+The one systematic difference is on MMLU/MMLU-Pro, where the pipeline that ends with SFT keeps the letter-answer format (no-answer 0.6\% / 3.2\%)
+and the pipeline that ends with GRPO does not (2.2\% / 6.5\%).
+
+\begin{center}
+\footnotesize
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+Accuracy, \% & Base & SFT & SFT $\to$ GRPO (454) & GRPO (colleague) & GRPO $\to$ SFT (colleague) \\
+\midrule
+MATH-500      & 75.4 & 91.3 & 91.5 & 85.7 & 91.4 \\
+GSM8K         & 86.9 & 94.2 & 95.4 & 95.1 & 94.6 \\
+AIME 2024     & 16.7 & 50.0 & 52.9 & 26.9 & 50.4 \\
+AIME 2026     & 10.8 & 45.8 & 51.2 & 18.5 & 47.9 \\
+HMMT Feb 2026 & 5.1  & 26.3 & 27.7 & 12.3 & 26.7 \\
+MMLU          & 66.1 & 84.2 & 82.9 & 78.9 & 84.3 \\
+MMLU-Pro      & 53.0 & 74.3 & 71.6 & 58.2 & 74.7 \\
+\bottomrule
+\end{tabular}\\[2pt]
+{\small Colleague's columns transcribed from their results write-up (\texttt{experiments/eval/teammate/}); same protocol and grader.}
+\end{center}
 
 %-------------------------------------------------------------------------------
 \subsection{Output drift (KL divergence) and routing drift}
@@ -340,6 +368,44 @@ Largest update / median           & 1.3 & \up{1.9} \\
 \end{minipage}
 
 %-------------------------------------------------------------------------------
+\section{The two pipelines side by side}
+The colleague ran the opposite order (base $\to$ GRPO $\to$ SFT) with the same data split, recipe and analyses. Their GRPO stage is the
+GRPO-from-base counterpart of Sec.~3; it ran the full 976 steps with an 8{,}192-token response cap. The table puts the two GRPO stages next to
+each other and next to the SFT stages (all vs.\ the model each stage started from). Steps differ (454 vs.\ 976) where noted.
+
+\begin{center}
+\footnotesize
+\begin{tabular}{@{}p{4.6cm}>{\centering\arraybackslash}p{2.6cm}>{\centering\arraybackslash}p{2.6cm}>{\centering\arraybackslash}p{2.2cm}>{\centering\arraybackslash}p{2.6cm}@{}}
+\toprule
+ & SFT $\to$ \textbf{GRPO} (this report, step 454) & \textbf{GRPO} from base (colleague, 976) & \textbf{SFT} from base (976) & GRPO $\to$ \textbf{SFT} (colleague, 976) \\
+\midrule
+Rel.\ weight change, experts / attention & 0.043\% & 0.09 / 0.10\% & 0.76 / 0.77\% & 0.76 / 0.78\% \\
+Rel.\ weight change, LM head & 0.017\% & 0.027\% & 0.78\% & 0.79\% \\
+KL, held-out math (nats/token) & 0.008 & 0.023 at 454; 0.045 & 0.252 & 0.248 \\
+KL, MATH-500 & 0.013 & 0.056 at 454; 0.138 & 0.216 & 0.276 \\
+KL, general text & 0.003 & 0.020 at 454; 0.036 & 0.305 & 0.282 \\
+Expert choices changed, held-out math & 3.2\% (floor 2.3\%) & 6.4\% & 14.4\% & 14.0\% \\
+\quad of which router weights alone & $\le$0.14\% & 0.2\% & 2.3\% & 2.3\% \\
+Update energy in top-10\% math experts & 11\% & 11.8\% & 11.2\% & 11.3\% \\
+Rank corr.\ (math affinity, update size) & +0.34 & +0.43 & +0.35 & +0.36 \\
+Gini of update energy over experts & 0.43 & 0.24 & 0.20 & 0.20 \\
+Accuracy gain of the stage & +12 pts in-distribution, $\le$+5 on benchmarks & +7 to +10 pts on math benchmarks & -- & -- \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{itemize}
+  \item \textbf{GRPO looks the same from either starting point}: a 10--20$\times$ smaller weight change than SFT, concentrated nowhere in particular
+        across experts, leaving the LM head and the router weights alone, with output drift confined to math text. Starting from the SFT model
+        makes it smaller still (KL 3--4$\times$ lower at the same step), consistent with a policy that already produces the target format.
+  \item \textbf{SFT looks the same from either starting point}: the colleague's SFT-after-GRPO matches SFT-from-base in weight change, KL, routing
+        and benchmarks, and the first 10--20 SFT steps undo a third to a half of GRPO's KL on held-out and general text.
+  \item \textbf{Order matters little for the final scores and more for format.} Both pipelines end near SFT alone on math; ending with SFT keeps
+        MMLU formatting intact, ending with GRPO leaves the ``box the number'' habit (Sec.~3.2).
+  \item Caveats: the two GRPO stages differ in cap (16k vs.\ 8k), steps (454 vs.\ 976) and starting policy; the colleague's numbers are quoted
+        from their write-up, not recomputed here.
+\end{itemize}
+
 \section{Reading the two stages together}
 \begin{itemize}
   \item \textbf{Behaviour}: SFT added capability and a new output style (4--6$\times$ longer answers, +33 points on AIME); GRPO on top raised in-distribution
@@ -362,7 +428,8 @@ Largest update / median           & 1.3 & \up{1.9} \\
         $\sim$2.5\% are noise and GRPO's sit only $\sim$1 point above it.
   \item Learning rates differ between the stages as is standard for each method; weight-change magnitudes are ``as practised'', not LR-controlled.
   \item The GRPO-first (base $\to$ GRPO) and GRPO $\to$ SFT orderings of the proposal were not run; this is the second stage of the SFT $\to$ RL pipeline
-        compared with its first. GPQA was not run (gated dataset). The GRPO benchmarks are of step 454 against the SFT model's step 976,
+        compared with its first, with the colleague's RL-first pipeline quoted for context (Sec.~4). GPQA was not run (gated dataset).
+        AIME 2026 / HMMT data revisions differ between the October (base, SFT) and November (GRPO) benchmark runs (Sec.~3.2). The GRPO benchmarks are of step 454 against the SFT model's step 976,
         so the two stages are not compared at equal training length; contest benchmarks (30--33 questions) cannot resolve differences below
         $\sim$15 points.
 \end{itemize}
@@ -377,6 +444,7 @@ Largest update / median           & 1.3 & \up{1.9} \\
 \texttt{experiments/eval/RESULTS\_SFT.md}, \texttt{report\_sft/} & The SFT stage \\
 \texttt{experiments/eval/figures/} & Figs.\ 9--16 (this stage), Figs.\ 1--8 (SFT stage) \\
 \texttt{experiments/eval/results/\{param\_diff,probe,specialization\}/sft\_grpo*} & Numbers behind every figure and table \\
+\texttt{experiments/eval/teammate/}, \texttt{results/teammate/} & Colleague's RL-first write-ups and their benchmark numbers used in Fig.~16 and Sec.~4 \\
 \bottomrule
 \end{tabularx}}
 

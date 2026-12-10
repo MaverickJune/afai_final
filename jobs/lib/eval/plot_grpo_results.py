@@ -170,60 +170,64 @@ def fig_specialization(res, out):
 
 
 def fig_bench(res, out):
-    sft = res / "sft_final"
-    grpo = res / "sft_grpo_final"
+    """Accuracy of the five models (base, the two pipelines' stages) and the no-answer rate. The RL-first pipeline's
+    numbers (base -> GRPO, GRPO -> SFT) come from the colleague's write-up, transcribed in results/teammate/."""
+    import json
     benches = [("math500", "MATH-500"), ("gsm8k", "GSM8K"), ("aime24", "AIME 2024"), ("aime26", "AIME 2026"),
                ("hmmt_feb26", "HMMT Feb 2026"), ("mmlu", "MMLU"), ("mmlu_pro", "MMLU-Pro")]
-    import json
-    rows = []
-    for key, name in benches:
-        vals = {}
-        for run, d in [("base", res / "base"), ("sft", sft), ("grpo", grpo)]:
+    vals = {}   # (run, bench) -> dict(accuracy %, no_answer %)
+    for run, d in [("base", res / "base"), ("sft", res / "sft_final"), ("sft_grpo", res / "sft_grpo_final")]:
+        for key, _ in benches:
             p = d / f"{key}.summary.json"
             if p.exists():
                 j = json.load(open(p))
-                vals[run] = j
-        if "sft" in vals and "grpo" in vals:
-            rows.append((name, vals))
-    if not rows:
-        return print("skip fig16: no benchmark pairs yet")
-
-    def acc(j):
-        for k in ("accuracy", "acc", "mean_accuracy", "avg_at_n"):
-            if k in j:
-                return 100 * j[k]
-        return np.nan
-
-    fig, axes = plt.subplots(1, 2, figsize=(13.5, 3.9), gridspec_kw={"width_ratios": [1.7, 1]})
-    x = np.arange(len(rows))
-    names = [n.replace(" ", "\n", 1) if n.startswith(("AIME", "HMMT")) else n.replace("-", "-\n") for n, _ in rows]
+                vals[(run, key)] = {"accuracy": 100 * j["accuracy"], "no_answer": 100 * j["no_answer_rate"]}
+    tm = res / "teammate/bench_summary.csv"
+    if tm.exists():
+        t = pd.read_csv(tm, comment="#")
+        for _, r in t.iterrows():
+            vals[(r["run"], r["bench"])] = {"accuracy": r["accuracy"], "no_answer": r["no_answer_rate"]}
+    if not any(k[0] == "sft_grpo" for k in vals):
+        return print("skip fig16: no GRPO benchmarks yet")
+    series = [("base", "Base", MUTED), ("sft", "SFT", ORANGE), ("sft_grpo", "SFT → GRPO (step 454)", BLUE),
+              ("grpo", "GRPO (colleague)", "#f2b68a"), ("grpo_sft", "GRPO → SFT (colleague)", "#9dc3ee")]
+    series = [s_ for s_ in series if any(k[0] == s_[0] for k in vals)]
+    names = [n.replace(" ", "\n", 1) if n.startswith(("AIME", "HMMT")) else n.replace("-", "-\n") for _, n in benches]
+    x = np.arange(len(benches))
+    fig, axes = plt.subplots(2, 1, figsize=(13.5, 7.6), gridspec_kw={"height_ratios": [1.6, 1]})
     ax = axes[0]
-    w = 0.27
-    series = [("base", "Base", MUTED), ("sft", "SFT step 976", ORANGE), ("grpo", "SFT → GRPO step 454", BLUE)]
+    n = len(series)
+    w = 0.8 / n
     for i, (run, lab, c) in enumerate(series):
-        ys = [acc(v[run]) if run in v else np.nan for _, v in rows]
-        ax.bar(x + (i - 1) * w, ys, w, color=c, label=lab)
-        for xi, y in zip(x + (i - 1) * w, ys):
+        ys = [vals.get((run, k), {}).get("accuracy", np.nan) for k, _ in benches]
+        xs = x + (i - (n - 1) / 2) * w
+        ax.bar(xs, ys, w, color=c, label=lab)
+        for xi, y in zip(xs, ys):
             if not np.isnan(y):
-                ax.text(xi, y + 1, f"{y:.0f}", ha="center", fontsize=7.5, color=INK2)
+                ax.text(xi, y + 1, f"{y:.0f}", ha="center", fontsize=6.5, color=INK2)
     ax.set_xticks(x, names, fontsize=9)
     ax.set_ylabel("accuracy, % (avg@n)")
     ax.set_ylim(0, 108)
-    ax.set_title("Accuracy: base → SFT → GRPO")
-    ax.legend(fontsize=8, ncol=3, loc="upper center", bbox_to_anchor=(0.5, -0.16))
-    # (b) responses without a boxed answer (counted as wrong): the GRPO model's MMLU drop is a formatting effect
+    ax.set_title("Accuracy: base, the SFT → GRPO pipeline (this report) and the GRPO → SFT pipeline (colleague)")
+    ax.legend(fontsize=8, ncol=n, loc="upper center", bbox_to_anchor=(0.5, -0.14))
+    # (b) responses without a boxed answer (counted as wrong)
     ax = axes[1]
-    w = 0.38
-    for i, (run, lab, c) in enumerate(series[1:]):
-        ys = [100 * v[run]["no_answer_rate"] for _, v in rows]
-        ax.bar(x + (i - 0.5) * w, ys, w, color=c, label=lab)
-        for xi, y in zip(x + (i - 0.5) * w, ys):
-            ax.text(xi, y + 0.4, f"{y:.1f}", ha="center", fontsize=7, color=INK2)
-    ax.set_xticks(x, names, fontsize=8)
-    ax.set_ylabel("responses with no boxed answer, %")
+    series_b = [s_ for s_ in series if s_[0] != "base"]
+    n = len(series_b)
+    w = 0.8 / n
+    for i, (run, lab, c) in enumerate(series_b):
+        ys = [vals.get((run, k), {}).get("no_answer", np.nan) for k, _ in benches]
+        xs = x + (i - (n - 1) / 2) * w
+        ax.bar(xs, ys, w, color=c, label=lab)
+        for xi, y in zip(xs, ys):
+            if not np.isnan(y):
+                ax.text(xi, y + 0.4, f"{y:.1f}", ha="center", fontsize=6, color=INK2)
+    ax.set_xticks(x, names, fontsize=9)
+    ax.set_ylabel("no boxed answer, %")
     ax.set_ylim(0, None)
     ax.set_title("No-answer rate (counted as wrong)")
-    ax.legend(fontsize=8, ncol=2, loc="upper center", bbox_to_anchor=(0.5, -0.16))
+    ax.legend(fontsize=8, ncol=n, loc="upper center", bbox_to_anchor=(0.5, -0.2))
+    fig.subplots_adjust(hspace=0.55)
     fig.savefig(out / "fig16_benchmarks_sft_vs_grpo.png")
     plt.close(fig)
     print("fig16 written")

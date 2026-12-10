@@ -1,0 +1,18 @@
+# Benchmarks of the RL-first pipeline, transcribed from ShuangSong_RESULTS_GRPO_SFT.md section 5 (Nov 16).
+# run: grpo = base -> GRPO step 976; grpo_sft = GRPO step 976 -> SFT step 976. Same protocol as results/*/ summaries.
+# accuracy/ci95/pass_at_n/truncated_rate/no_answer_rate in %, pass_at_n is pass@4 (math500) or pass@16 (contests).
+run,bench,accuracy,ci95,pass_at_n,mean_response_tokens,truncated_rate,no_answer_rate
+grpo,math500,85.7,2.7,91.6,1120,1.2,1.3
+grpo,gsm8k,95.1,1.2,,348,0.0,0.0
+grpo,aime24,26.9,13.4,46.7,6991,16.0,16.7
+grpo,aime26,18.5,10.8,46.7,5538,12.1,12.3
+grpo,hmmt_feb26,12.3,8.5,27.3,4868,10.2,10.4
+grpo,mmlu,78.9,0.7,,450,0.1,4.2
+grpo,mmlu_pro,58.2,0.9,,941,1.5,17.0
+grpo_sft,math500,91.4,2.1,96.2,3856,2.1,2.0
+grpo_sft,gsm8k,94.6,1.2,,1325,1.0,1.0
+grpo_sft,aime24,50.4,13.8,83.3,14014,15.4,15.0
+grpo_sft,aime26,47.9,14.1,76.7,14183,17.5,16.7
+grpo_sft,hmmt_feb26,26.7,12.9,60.6,18276,28.8,27.5
+grpo_sft,mmlu,84.3,0.6,,1788,3.1,0.6
+grpo_sft,mmlu_pro,74.7,0.8,,3912,8.4,3.2
