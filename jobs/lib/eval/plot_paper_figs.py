@@ -1,9 +1,9 @@
 """Paper figures with all four runs on shared axes, as separate (a)/(b) panels for a LaTeX subfigure environment.
 
-  fig_routing_a.png    expert-choice (routing) change vs. step, every run, held-out math and general text
-  fig_routing_b.png    per-expert weight change at the final step: all 6,144 experts ranked, every run with a per-expert table
-  fig_affinity_a.png   math affinity vs. expert update size, one scatter panel per run (binned means on top)
-  fig_affinity_b.png   the binned means of all runs on one axis
+  fig1_routing_{a,b}.png   expert-choice (routing) change vs. step; (a) base -> SFT -> GRPO, (b) base -> GRPO -> SFT
+  fig2_experts_{a,b}.png   per-expert weight change at the final step, all 6,144 experts ranked; same split
+  fig3_affinity_a.png      math affinity vs. expert update size, one scatter panel per run (binned means on top)
+  fig3_affinity_b.png      the binned means of all runs on one axis
 
 Inputs: experiments/eval/results/probe/<run>/routing.csv (all runs) and the per-expert tables
 specialization_<run>_experts.csv.gz, looked up in experiments/eval/raw/<run>/ and experiments/eval/results/specialization/.
@@ -64,70 +64,106 @@ def experts_table(res, run):
     return None
 
 
-# ------------------------------------------------------------------------------------------ figure 1 (a): routing
+# One panel per pipeline: (a) base -> SFT -> GRPO, (b) base -> GRPO -> SFT. Each panel shows the two stages of the
+# pipeline, each measured against the model it started from.
+PIPELINES = [
+    ("a", "base → SFT → GRPO", [("sft", "stage 1: SFT (vs base)", BLUE),
+                                ("sft_grpo", "stage 2: GRPO (vs SFT final; to step 454)", PURPLE)]),
+    ("b", "base → GRPO → SFT", [("grpo", "stage 1: GRPO (vs base)", ORANGE),
+                                ("grpo_sft", "stage 2: SFT (vs GRPO final)", AQUA)]),
+]
+PROBES = [("openr1_heldout", "held-out math", "-", "o"), ("general", "general text", "--", "s")]
+
+
+def routing_curve(res, run, probe):
+    p = res / f"probe/{run}/routing.csv"
+    if not p.exists():
+        return None
+    d = pd.read_csv(p)
+    d["step"] = d["ckpt"].map(step_of)
+    g = d[d["probe"] == probe].groupby("step")["overlap_total"].mean().sort_index()
+    return 100 * (1 - g)
+
+
+# ------------------------------------------------------------------------------------ figure 1: routing change
 def fig_routing(res, out):
-    probes = [("openr1_heldout", "Held-out OpenR1 math"), ("general", "General text (MMLU)")]
-    fig, axes = plt.subplots(1, 2, figsize=(10.5, 3.7), sharey=True)
-    for ax, (probe, title) in zip(axes, probes):
-        floor = 0.0   # step-1 value of the runs without LR warm-up (GRPO): a 1e-7 update already flips near-ties
-        for run, label, c, ls in RUNS:
-            p = res / f"probe/{run}/routing.csv"
-            if not p.exists():
-                continue
-            d = pd.read_csv(p)
-            d["step"] = d["ckpt"].map(step_of)
-            g = d[d["probe"] == probe].groupby("step")["overlap_total"].mean().sort_index()
-            y = 100 * (1 - g)
-            ax.plot(y.index, y.values, ls, marker="o", ms=3.5, lw=1.8, color=c, label=label)
-            if run in ("sft_grpo", "grpo"):
-                floor = max(floor, y.iloc[0])
+    # shared y-limit across the two panels
+    ymax = 0
+    for _, _, stages in PIPELINES:
+        for run, _, _ in stages:
+            for probe, *_ in PROBES:
+                y = routing_curve(res, run, probe)
+                if y is not None:
+                    ymax = max(ymax, y.max())
+    for tag, title, stages in PIPELINES:
+        fig, ax = plt.subplots(figsize=(6.4, 3.9))
+        floor = 0.0   # step-1 value of the GRPO stage: no LR warm-up, so its first (1e-7) update already flips near-ties
+        for run, label, c in stages:
+            for probe, pname, ls, mk in PROBES:
+                y = routing_curve(res, run, probe)
+                if y is None:
+                    print(f"fig1_routing_{tag}: no routing data for {run}")
+                    continue
+                ax.plot(y.index, y.values, ls, marker=mk, ms=3.5, lw=1.8, color=c, label=f"{label}, {pname}")
+                if run in ("sft_grpo", "grpo") and probe == "openr1_heldout":
+                    floor = y.iloc[0]
         if floor > 0:
             ax.axhspan(0, floor, color="#f0efec", zorder=0)
-            ax.text(1.0, floor * 0.45, f"near-tie noise floor (~{floor:.1f}%)", fontsize=8, color=MUTED)
+            ax.text(1300, floor * 0.12, f"near-tie noise floor (~{floor:.1f}% on math)", fontsize=8, color=MUTED,
+                    ha="right", va="bottom")
         log_x(ax)
-        ax.set_title(title)
-    axes[0].set_ylabel("top-8 expert choices changed, % of tokens×layers")
-    axes[0].set_ylim(0, None)
-    axes[1].legend(fontsize=7.5, loc="upper left")
-    fig.savefig(out / "fig_routing_a.png")
-    plt.close(fig)
-    print("fig_routing_a written")
-
-
-# ------------------------------------------------------------------------------- figure 1 (b): per-expert change
-def fig_experts_ranked(res, out):
-    fig, ax = plt.subplots(figsize=(6.4, 3.7))
-    any_run = False
-    for run, label, c, ls in RUNS:
-        ex = experts_table(res, run)
-        if ex is None:
-            print(f"fig_routing_b: no per-expert table for {run}, skipped")
-            continue
-        last = max(ex["ckpt"].unique(), key=step_of)
-        d = ex[ex["ckpt"] == last]
-        rel = np.sort(100 * d["rel"].to_numpy())[::-1]
-        rel = rel[rel > 0]
-        x = 100 * np.arange(1, len(rel) + 1) / len(rel)
-        ax.plot(x, rel, ls, lw=2, color=c, label=f"{SHORT[run]}, step {step_of(last)}")
-        med = np.median(rel)
-        ax.axhline(med, color=c, lw=0.8, ls=":", alpha=0.7)
-        print(f"fig_routing_b: {run} step {step_of(last)}: {len(rel)} experts, median {med:.3g}%, "
-              f"p10/p90 {np.percentile(rel, 10):.3g}/{np.percentile(rel, 90):.3g}%, max/median {rel.max() / med:.2f}")
-        any_run = True
-    if not any_run:
+        ax.set_ylim(0, ymax * 1.08)
+        ax.set_ylabel("top-8 expert choices changed, %")
+        ax.set_title(f"Routing change: {title}")
+        ax.legend(fontsize=7.5, loc="upper left")
+        fig.savefig(out / f"fig1_routing_{tag}.png")
         plt.close(fig)
-        return print("fig_routing_b skipped")
-    ax.set_yscale("log")
-    ax.set_xlim(0, 100)
-    ax.set_xlabel("experts ranked by update size, % of the 6,144 experts (48 layers × 128)")
-    ax.set_ylabel("relative weight change of the expert\n‖ΔW‖/‖W‖, % (log scale)")
-    ax.set_title("Per-expert weight change at the final step")
-    ax.legend(fontsize=8, loc="lower left")
-    ax.text(0.99, 0.97, "dotted: median expert of the run", transform=ax.transAxes, ha="right", va="top",
-            fontsize=8, color=MUTED)
-    fig.savefig(out / "fig_routing_b.png")
-    plt.close(fig)
-    print("fig_routing_b written")
+        print(f"fig1_routing_{tag} written")
+
+
+# --------------------------------------------------------------------------- figure 2: per-expert weight change
+def fig_experts_ranked(res, out):
+    curves = {}
+    for _, _, stages in PIPELINES:
+        for run, label, c in stages:
+            ex = experts_table(res, run)
+            if ex is None:
+                print(f"fig2_experts: no per-expert table for {run} (specialization_{run}_experts.csv.gz), skipped")
+                continue
+            last = max(ex["ckpt"].unique(), key=step_of)
+            rel = np.sort(100 * ex.loc[ex["ckpt"] == last, "rel"].to_numpy())[::-1]
+            curves[run] = (rel[rel > 0], step_of(last))
+    if not curves:
+        return print("fig2_experts skipped: no per-expert tables")
+    lo = min(np.percentile(r, 0.5) for r, _ in curves.values()) * 0.5
+    hi = max(r.max() for r, _ in curves.values()) * 1.5
+    for tag, title, stages in PIPELINES:
+        if not any(run in curves for run, *_ in stages):
+            print(f"fig2_experts_{tag} skipped: no per-expert tables for {title}")
+            continue
+        fig, ax = plt.subplots(figsize=(6.4, 3.9))
+        for run, label, c in stages:
+            if run not in curves:
+                continue
+            rel, step = curves[run]
+            x = 100 * np.arange(1, len(rel) + 1) / len(rel)
+            ax.plot(x, rel, "-", lw=2, color=c, label=f"{label.split(' (')[0]}, step {step}")
+            med = np.median(rel)
+            ax.axhline(med, color=c, lw=0.8, ls=":", alpha=0.8)
+            print(f"fig2_experts_{tag}: {run} step {step}: {len(rel)} experts, median {med:.3g}%, "
+                  f"p10/p90 {np.percentile(rel, 10):.3g}/{np.percentile(rel, 90):.3g}%, max/median {rel.max() / med:.2f}")
+        ax.set_yscale("log")
+        ax.set_xlim(0, 100)
+        ax.set_ylim(lo, hi)
+        ax.set_xlabel("experts ranked by update size, % of the 6,144 experts (48 layers × 128)")
+        ax.set_ylabel("relative weight change of the expert\n‖ΔW‖/‖W‖, % (log scale)")
+        ax.set_title(f"Per-expert weight change: {title}")
+        ax.legend(fontsize=8, loc="lower left")
+        ax.text(0.99, 0.97, "dotted: median expert of the stage", transform=ax.transAxes, ha="right", va="top",
+                fontsize=8, color=MUTED)
+        fig.savefig(out / f"fig2_experts_{tag}.png")
+        plt.close(fig)
+        print(f"fig2_experts_{tag} written")
 
 
 # ------------------------------------------------------------------------- figure 2: math affinity vs. update size
@@ -184,9 +220,9 @@ def fig_affinity_scatter(runs, out):
     fig.text(0.5, 1.0, "Black: mean of each 5% affinity bin. Dashed: no preference (y = 1), affinity 0.",
              ha="center", va="bottom", fontsize=9, color=INK2)
     fig.tight_layout()
-    fig.savefig(out / "fig_affinity_a.png")
+    fig.savefig(out / "fig3_affinity_a.png")
     plt.close(fig)
-    print("fig_affinity_a written")
+    print("fig3_affinity_a written")
 
 
 def fig_affinity_binned(runs, out):
@@ -203,9 +239,9 @@ def fig_affinity_binned(runs, out):
     ax.set_title("Update size vs. math affinity")
     ax.set_ylim(0, None)
     ax.legend(fontsize=8, loc="lower right")
-    fig.savefig(out / "fig_affinity_b.png")
+    fig.savefig(out / "fig3_affinity_b.png")
     plt.close(fig)
-    print("fig_affinity_b written")
+    print("fig3_affinity_b written")
 
 
 def main():
