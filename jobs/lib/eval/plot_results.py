@@ -437,9 +437,9 @@ def compare_bench(res, out):
     models = [m for m in BENCH_MODELS if (res / m).is_dir()]
     S = bench_table(res, models)
     names = [(b, n) for b, n in BENCHES if any(b in S[m] for m in models)]
-    fig, ax = plt.subplots(figsize=(10.5, 3.9))
-    bars(ax, models, names, S, 0.19)
-    ax.set_title("Benchmark accuracy of the four models (step 976; n/a = not evaluated)", pad=24)
+    fig, ax = plt.subplots(figsize=(12.5, 3.9))
+    bars(ax, models, names, S, 0.8 / len(models) - 0.02)
+    ax.set_title("Benchmark accuracy of the trained models (step 976; SFT → GRPO: step 454; n/a = not evaluated)", pad=24)
     save(fig, out / "c5_benchmarks.png")
     print("accuracy (%):")
     print(pd.DataFrame({BENCH_MODELS[m]: {nm: round(100 * S[m][b]["accuracy"], 1) if b in S[m] else None
