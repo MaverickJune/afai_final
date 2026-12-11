@@ -171,22 +171,18 @@ def fig_specialization(res, out):
 
 def fig_bench(res, out):
     """Accuracy of the five models (base, the two pipelines' stages) and the no-answer rate. The RL-first pipeline's
-    numbers (base -> GRPO, GRPO -> SFT) come from the colleague's write-up, transcribed in results/teammate/."""
+    summaries (results/grpo_final, results/grpo_sft_final) are the colleague's benchmark runs."""
     import json
     benches = [("math500", "MATH-500"), ("gsm8k", "GSM8K"), ("aime24", "AIME 2024"), ("aime26", "AIME 2026"),
                ("hmmt_feb26", "HMMT Feb 2026"), ("mmlu", "MMLU"), ("mmlu_pro", "MMLU-Pro")]
     vals = {}   # (run, bench) -> dict(accuracy %, no_answer %)
-    for run, d in [("base", res / "base"), ("sft", res / "sft_final"), ("sft_grpo", res / "sft_grpo_final")]:
+    for run, d in [("base", res / "base"), ("sft", res / "sft_final"), ("sft_grpo", res / "sft_grpo_final"),
+                   ("grpo", res / "grpo_final"), ("grpo_sft", res / "grpo_sft_final")]:
         for key, _ in benches:
             p = d / f"{key}.summary.json"
             if p.exists():
                 j = json.load(open(p))
                 vals[(run, key)] = {"accuracy": 100 * j["accuracy"], "no_answer": 100 * j["no_answer_rate"]}
-    tm = res / "teammate/bench_summary.csv"
-    if tm.exists():
-        t = pd.read_csv(tm, comment="#")
-        for _, r in t.iterrows():
-            vals[(r["run"], r["bench"])] = {"accuracy": r["accuracy"], "no_answer": r["no_answer_rate"]}
     if not any(k[0] == "sft_grpo" for k in vals):
         return print("skip fig16: no GRPO benchmarks yet")
     series = [("base", "Base", MUTED), ("sft", "SFT", ORANGE), ("sft_grpo", "SFT → GRPO (step 454)", BLUE),

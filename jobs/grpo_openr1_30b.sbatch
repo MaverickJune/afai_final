@@ -16,11 +16,17 @@
 # Resume: submit this same script again (it continues from ckpt/). STATUS says "done" or "needs_resume ...".
 # usage: sbatch jobs/grpo_openr1_30b.sbatch [CONFIG]   (default jobs/configs/grpo_openr1_idx3k0.sh, GRPO first;
 #        jobs/configs/sft_grpo_openr1_idx3k0.sh: SFT -> GRPO, from the SFT final checkpoint)
+# Extension beyond the finished 976 steps (GRPO first only; same recipe, continues its step-976 checkpoint in
+# $SCR/runs/<name>_ext):
+#   sbatch jobs/restore_grpo_ext.sbatch <copy of $SCR>            once (CPU): inputs + checkpoint onto scratch
+#   GRPO_TOTAL_STEPS=1952 sbatch jobs/grpo_openr1_30b.sbatch      resubmit the same command after a time-limit stop;
+#                                                                 later GRPO_TOTAL_STEPS=2928 continues the same dir
 set -euo pipefail
 source jobs/slime_common.sh
 GRPO_CONFIG=${1:-jobs/configs/grpo_openr1_idx3k0.sh}
 source "$GRPO_CONFIG"
-echo "host: $(hostname)  start: $(date)  job: $SLURM_JOB_ID  config: $GRPO_CONFIG  run: $GRPO_RUN"
+GRPO_TOTAL_STEPS=${GRPO_TOTAL_STEPS:-976}
+echo "host: $(hostname)  start: $(date)  job: $SLURM_JOB_ID  config: $GRPO_CONFIG  total steps: $GRPO_TOTAL_STEPS  run: $GRPO_RUN"
 [ -f "$GRPO_DATA" ] || { echo "missing prompt data $GRPO_DATA (jobs/prep_openr1_grpo.sbatch)"; exit 1; }
 for kv in "${GRPO_ENV[@]}"; do   # initial weights, when the config sets them (default: the base model)
     if [[ $kv == HF_CKPT=* || $kv == REF_LOAD=* ]]; then
@@ -31,13 +37,24 @@ done
 nvidia-smi --query-gpu=name,memory.total --format=csv
 
 mkdir -p "$GRPO_RUN"
-if [ -f "$GRPO_RUN/STATUS" ] && grep -q "^done" "$GRPO_RUN/STATUS"; then
+if [ -f "$GRPO_RUN/STATUS" ] && grep -q "^done ($GRPO_TOTAL_STEPS steps)" "$GRPO_RUN/STATUS"; then
     echo "run already finished: $(cat "$GRPO_RUN/STATUS")"; exit 0
 fi
 if grep -q "^needs_resume" "$GRPO_RUN/STATUS" 2>/dev/null && [ ! -f "$GRPO_RUN/ckpt/latest_checkpointed_iteration.txt" ]; then
     echo "STATUS says resume but $GRPO_RUN/ckpt has no checkpoint (purged?); refusing to restart from scratch"; exit 1
 fi
 find "$GRPO_RUN/ckpt" -maxdepth 1 -type d -name 'iter_*' -empty -print -delete 2>/dev/null   # left by a killed save
+if [ "$GRPO_TOTAL_STEPS" != 976 ]; then
+    # Without a checkpoint in ckpt/, slime silently starts from the base model (--ref-load); a missing --ref-load
+    # only warns in Megatron. So check the inputs here (jobs/restore_grpo_ext.sbatch restores them).
+    for f in "$GRPO_RUN/ckpt/latest_checkpointed_iteration.txt" "$SCR/models/Qwen3-30B-A3B-Base/config.json" \
+             "$SCR/ckpt/Qwen3-30B-A3B-Base_torch_dist/latest_checkpointed_iteration.txt"; do
+        [ -f "$f" ] || { echo "extension: missing $f -- run jobs/restore_grpo_ext.sbatch first"; exit 1; }
+    done
+    [ "$(sha256sum < "$GRPO_DATA" | cut -d' ' -f1)" = "$GRPO_DATA_SHA256" ] \
+        || { echo "extension: $GRPO_DATA is not the prepared prompt file (sha256); the data cursor needs it"; exit 1; }
+    echo "extension: resuming iteration $(cat "$GRPO_RUN/ckpt/latest_checkpointed_iteration.txt") of $GRPO_RUN/ckpt"
+fi
 JOB_END_EPOCH=${SLURM_JOB_END_TIME:-$(date -d "$(squeue -h -j "$SLURM_JOB_ID" -o %e)" +%s)}
 echo "job ends at $(date -d @"$JOB_END_EPOCH")"
 {

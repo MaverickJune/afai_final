@@ -1,0 +1,213 @@
+This is pdfTeX, Version 3.141592653-2.6-1.40.26 (TeX Live 2024) (preloaded format=pdflatex)
+ restricted \write18 enabled.
+entering extended mode
+(./REPORT_RL.tex
+LaTeX2e <2024-11-01> patch level 2
+L3 programming layer <2025-01-18>
+
+(/apps/software/2024a/software/texlive/20240312-GCC-13.3.0/texmf-dist/tex/latex
+/base/article.cls
+Document Class: article 2024/06/29 v1.4n Standard LaTeX document class
+
+(/apps/software/2024a/software/texlive/20240312-GCC-13.3.0/texmf-dist/tex/latex
+/base/size10.clo))
+(/apps/software/2024a/software/texlive/20240312-GCC-13.3.0/texmf-dist/tex/latex
+/geometry/geometry.sty
+(/apps/software/2024a/software/texlive/20240312-GCC-13.3.0/texmf-dist/tex/latex
+/graphics/keyval.sty)
+(/apps/software/2024a/software/texlive/20240312-GCC-13.3.0/texmf-dist/tex/gener
+ic/iftex/ifvtex.sty
+(/apps/software/2024a/software/texlive/20240312-GCC-13.3.0/texmf-dist/tex/gener
+ic/iftex/iftex.sty)))
+(/apps/software/2024a/software/texlive/20240312-GCC-13.3.0/texmf-dist/tex/latex
+/base/fontenc.sty)
+(/apps/software/2024a/software/texlive/20240312-GCC-13.3.0/texmf-dist/tex/latex
+/lm/lmodern.sty)
+(/apps/software/2024a/software/texlive/20240312-GCC-13.3.0/texmf-dist/tex/latex
+/amsmath/amsmath.sty
+For additional information on amsmath, use the `?' option.
+
+(/apps/software/2024a/software/texlive/20240312-GCC-13.3.0/texmf-dist/tex/latex
+/amsmath/amstext.sty
+(/apps/software/2024a/software/texlive/20240312-GCC-13.3.0/texmf-dist/tex/latex
+/amsmath/amsgen.sty))
+(/apps/software/2024a/software/texlive/20240312-GCC-13.3.0/texmf-dist/tex/latex
+/amsmath/amsbsy.sty)
+(/apps/software/2024a/software/texlive/20240312-GCC-13.3.0/texmf-dist/tex/latex
+/amsmath/amsopn.sty))
+(/apps/software/2024a/software/texlive/20240312-GCC-13.3.0/texmf-dist/tex/latex
+/graphics/graphicx.sty
+(/apps/software/2024a/software/texlive/20240312-GCC-13.3.0/texmf-dist/tex/latex
+/graphics/graphics.sty
+(/apps/software/2024a/software/texlive/20240312-GCC-13.3.0/texmf-dist/tex/latex
+/graphics/trig.sty)
+(/apps/software/2024a/software/texlive/20240312-GCC-13.3.0/texmf-dist/tex/latex
+/graphics-cfg/graphics.cfg)
+(/apps/software/2024a/software/texlive/20240312-GCC-13.3.0/texmf-dist/tex/latex
+/graphics-def/pdftex.def)))
+(/apps/software/2024a/software/texlive/20240312-GCC-13.3.0/texmf-dist/tex/latex
+/booktabs/booktabs.sty)
+(/apps/software/2024a/software/texlive/20240312-GCC-13.3.0/texmf-dist/tex/latex
+/tools/tabularx.sty
+(/apps/software/2024a/software/texlive/20240312-GCC-13.3.0/texmf-dist/tex/latex
+/tools/array.sty))
+(/apps/software/2024a/software/texlive/20240312-GCC-13.3.0/texmf-dist/tex/latex
+/enumitem/enumitem.sty)
+(/apps/software/2024a/software/texlive/20240312-GCC-13.3.0/texmf-dist/tex/latex
+/xcolor/xcolor.sty
+(/apps/software/2024a/software/texlive/20240312-GCC-13.3.0/texmf-dist/tex/latex
+/graphics-cfg/color.cfg)
+(/apps/software/2024a/software/texlive/20240312-GCC-13.3.0/texmf-dist/tex/latex
+/graphics/mathcolor.ltx))
+(/apps/software/2024a/software/texlive/20240312-GCC-13.3.0/texmf-dist/tex/latex
+/hyperref/hyperref.sty
+(/apps/software/2024a/software/texlive/20240312-GCC-13.3.0/texmf-dist/tex/latex
+/kvsetkeys/kvsetkeys.sty)
+(/apps/software/2024a/software/texlive/20240312-GCC-13.3.0/texmf-dist/tex/gener
+ic/kvdefinekeys/kvdefinekeys.sty)
+(/apps/software/2024a/software/texlive/20240312-GCC-13.3.0/texmf-dist/tex/gener
+ic/pdfescape/pdfescape.sty
+(/apps/software/2024a/software/texlive/20240312-GCC-13.3.0/texmf-dist/tex/gener
+ic/ltxcmds/ltxcmds.sty)
+(/apps/software/2024a/software/texlive/20240312-GCC-13.3.0/texmf-dist/tex/gener
+ic/pdftexcmds/pdftexcmds.sty
+(/apps/software/2024a/software/texlive/20240312-GCC-13.3.0/texmf-dist/tex/gener
+ic/infwarerr/infwarerr.sty)))
+(/apps/software/2024a/software/texlive/20240312-GCC-13.3.0/texmf-dist/tex/latex
+/hycolor/hycolor.sty)
+(/apps/software/2024a/software/texlive/20240312-GCC-13.3.0/texmf-dist/tex/latex
+/hyperref/nameref.sty
+(/apps/software/2024a/software/texlive/20240312-GCC-13.3.0/texmf-dist/tex/latex
+/refcount/refcount.sty)
+(/apps/software/2024a/software/texlive/20240312-GCC-13.3.0/texmf-dist/tex/gener
+ic/gettitlestring/gettitlestring.sty
+(/apps/software/2024a/software/texlive/20240312-GCC-13.3.0/texmf-dist/tex/latex
+/kvoptions/kvoptions.sty)))
+(/apps/software/2024a/software/texlive/20240312-GCC-13.3.0/texmf-dist/tex/latex
+/etoolbox/etoolbox.sty)
+(/apps/software/2024a/software/texlive/20240312-GCC-13.3.0/texmf-dist/tex/gener
+ic/stringenc/stringenc.sty)
+(/apps/software/2024a/software/texlive/20240312-GCC-13.3.0/texmf-dist/tex/latex
+/hyperref/pd1enc.def)
+(/apps/software/2024a/software/texlive/20240312-GCC-13.3.0/texmf-dist/tex/gener
+ic/intcalc/intcalc.sty)
+(/apps/software/2024a/software/texlive/20240312-GCC-13.3.0/texmf-dist/tex/latex
+/hyperref/puenc.def)
+(/apps/software/2024a/software/texlive/20240312-GCC-13.3.0/texmf-dist/tex/latex
+/url/url.sty)
+(/apps/software/2024a/software/texlive/20240312-GCC-13.3.0/texmf-dist/tex/gener
+ic/bitset/bitset.sty
+(/apps/software/2024a/software/texlive/20240312-GCC-13.3.0/texmf-dist/tex/gener
+ic/bigintcalc/bigintcalc.sty))
+(/apps/software/2024a/software/texlive/20240312-GCC-13.3.0/texmf-dist/tex/latex
+/base/atbegshi-ltx.sty))
+(/apps/software/2024a/software/texlive/20240312-GCC-13.3.0/texmf-dist/tex/latex
+/hyperref/hpdftex.def
+(/apps/software/2024a/software/texlive/20240312-GCC-13.3.0/texmf-dist/tex/latex
+/base/atveryend-ltx.sty)
+(/apps/software/2024a/software/texlive/20240312-GCC-13.3.0/texmf-dist/tex/latex
+/rerunfilecheck/rerunfilecheck.sty
+(/apps/software/2024a/software/texlive/20240312-GCC-13.3.0/texmf-dist/tex/gener
+ic/uniquecounter/uniquecounter.sty)))
+(/apps/software/2024a/software/texlive/20240312-GCC-13.3.0/texmf-dist/tex/latex
+/lm/t1lmr.fd)
+(/apps/software/2024a/software/texlive/20240312-GCC-13.3.0/texmf-dist/tex/latex
+/l3backend/l3backend-pdftex.def) (./REPORT_RL.aux)
+*geometry* driver: auto-detecting
+*geometry* detected driver: pdftex
+
+(/apps/software/2024a/software/texlive/20240312-GCC-13.3.0/texmf-dist/tex/conte
+xt/base/mkii/supp-pdf.mkii
+[Loading MPS to PDF converter (version 2006.09.02).]
+)
+(/apps/software/2024a/software/texlive/20240312-GCC-13.3.0/texmf-dist/tex/latex
+/epstopdf-pkg/epstopdf-base.sty
+(/apps/software/2024a/software/texlive/20240312-GCC-13.3.0/texmf-dist/tex/latex
+/latexconfig/epstopdf-sys.cfg)) (./REPORT_RL.out) (./REPORT_RL.out)
+(/apps/software/2024a/software/texlive/20240312-GCC-13.3.0/texmf-dist/tex/latex
+/lm/ot1lmr.fd)
+(/apps/software/2024a/software/texlive/20240312-GCC-13.3.0/texmf-dist/tex/latex
+/lm/omllmm.fd)
+(/apps/software/2024a/software/texlive/20240312-GCC-13.3.0/texmf-dist/tex/latex
+/lm/omslmsy.fd)
+(/apps/software/2024a/software/texlive/20240312-GCC-13.3.0/texmf-dist/tex/latex
+/lm/omxlmex.fd)
+(/apps/software/2024a/software/texlive/20240312-GCC-13.3.0/texmf-dist/tex/latex
+/lm/t1lmtt.fd)
+[1{/apps/software/2024a/software/texlive/20240312-GCC-13.3.0/texmf-var/fonts/ma
+p/pdftex/updmap/pdftex.map}{/apps/software/2024a/software/texlive/20240312-GCC-
+13.3.0/texmf-dist/fonts/enc/dvips/lm/lm-ec.enc}{/apps/software/2024a/software/t
+exlive/20240312-GCC-13.3.0/texmf-dist/fonts/enc/dvips/lm/lm-mathsy.enc}{/apps/s
+oftware/2024a/software/texlive/20240312-GCC-13.3.0/texmf-dist/fonts/enc/dvips/l
+m/lm-mathit.enc}{/apps/software/2024a/software/texlive/20240312-GCC-13.3.0/texm
+f-dist/fonts/enc/dvips/lm/lm-rm.enc}]
+Underfull \hbox (badness 10000) in paragraph at lines 92--92
+[]|\T1/lmr/m/n/10 Expert spe-cial-iza-
+
+(/apps/software/2024a/software/texlive/20240312-GCC-13.3.0/texmf-dist/tex/latex
+/lm/ts1lmr.fd)
+Underfull \hbox (badness 3088) in paragraph at lines 111--112
+[]\T1/lmr/bx/n/10 0.475$\OMS/lmsy/m/n/10 !$\T1/lmr/bx/n/10 0.598 \T1/lmr/m/n/10
+ (first vs. last 100 steps,
+
+[2{/apps/software/2024a/software/texlive/20240312-GCC-13.3.0/texmf-dist/fonts/e
+nc/dvips/lm/lm-ts1.enc} <../figures/fig9_grpo_reward.png>]
+
+Package hyperref Warning: Token not allowed in a PDF string (Unicode):
+(hyperref)                removing `math shift' on input line 155.
+
+
+Package hyperref Warning: Token not allowed in a PDF string (Unicode):
+(hyperref)                removing `\to' on input line 155.
+
+
+Package hyperref Warning: Token not allowed in a PDF string (Unicode):
+(hyperref)                removing `math shift' on input line 155.
+
+
+[3 <../figures/fig10_grpo_lengths.png> <../figures/fig11_grpo_kl_entropy.png> <
+../figures/fig12_grpo_prompt_outcomes.png>]
+[4 <../figures/fig16_benchmarks_sft_vs_grpo.png>]
+[5]
+[6 <../figures/fig14_kl_routing_sft_vs_grpo.png>]
+Overfull \hbox (14.74594pt too wide) in paragraph at lines 346--357
+[][] 
+
+[7 <../figures/fig13_param_change_sft_vs_grpo.png> <../figures/fig15_specializa
+tion_sft_vs_grpo.png>]
+[8]
+[9] (./REPORT_RL.aux) )
+(see the transcript file for additional information)</apps/software/2024a/softw
+are/texlive/20240312-GCC-13.3.0/texmf-dist/fonts/type1/public/lm/lmbx10.pfb></a
+pps/software/2024a/software/texlive/20240312-GCC-13.3.0/texmf-dist/fonts/type1/
+public/lm/lmbx12.pfb></apps/software/2024a/software/texlive/20240312-GCC-13.3.0
+/texmf-dist/fonts/type1/public/lm/lmbx7.pfb></apps/software/2024a/software/texl
+ive/20240312-GCC-13.3.0/texmf-dist/fonts/type1/public/lm/lmbx8.pfb></apps/softw
+are/2024a/software/texlive/20240312-GCC-13.3.0/texmf-dist/fonts/type1/public/lm
+/lmbx9.pfb></apps/software/2024a/software/texlive/20240312-GCC-13.3.0/texmf-dis
+t/fonts/type1/public/lm/lmmi10.pfb></apps/software/2024a/software/texlive/20240
+312-GCC-13.3.0/texmf-dist/fonts/type1/public/lm/lmmi7.pfb></apps/software/2024a
+/software/texlive/20240312-GCC-13.3.0/texmf-dist/fonts/type1/public/lm/lmmi8.pf
+b></apps/software/2024a/software/texlive/20240312-GCC-13.3.0/texmf-dist/fonts/t
+ype1/public/lm/lmmi9.pfb></apps/software/2024a/software/texlive/20240312-GCC-13
+.3.0/texmf-dist/fonts/type1/public/lm/lmr10.pfb></apps/software/2024a/software/
+texlive/20240312-GCC-13.3.0/texmf-dist/fonts/type1/public/lm/lmr12.pfb></apps/s
+oftware/2024a/software/texlive/20240312-GCC-13.3.0/texmf-dist/fonts/type1/publi
+c/lm/lmr6.pfb></apps/software/2024a/software/texlive/20240312-GCC-13.3.0/texmf-
+dist/fonts/type1/public/lm/lmr7.pfb></apps/software/2024a/software/texlive/2024
+0312-GCC-13.3.0/texmf-dist/fonts/type1/public/lm/lmr8.pfb></apps/software/2024a
+/software/texlive/20240312-GCC-13.3.0/texmf-dist/fonts/type1/public/lm/lmr9.pfb
+></apps/software/2024a/software/texlive/20240312-GCC-13.3.0/texmf-dist/fonts/ty
+pe1/public/lm/lmri10.pfb></apps/software/2024a/software/texlive/20240312-GCC-13
+.3.0/texmf-dist/fonts/type1/public/lm/lmsy10.pfb></apps/software/2024a/software
+/texlive/20240312-GCC-13.3.0/texmf-dist/fonts/type1/public/lm/lmsy6.pfb></apps/
+software/2024a/software/texlive/20240312-GCC-13.3.0/texmf-dist/fonts/type1/publ
+ic/lm/lmsy7.pfb></apps/software/2024a/software/texlive/20240312-GCC-13.3.0/texm
+f-dist/fonts/type1/public/lm/lmsy8.pfb></apps/software/2024a/software/texlive/2
+0240312-GCC-13.3.0/texmf-dist/fonts/type1/public/lm/lmsy9.pfb></apps/software/2
+024a/software/texlive/20240312-GCC-13.3.0/texmf-dist/fonts/type1/public/lm/lmtt
+10.pfb></apps/software/2024a/software/texlive/20240312-GCC-13.3.0/texmf-dist/fo
+nts/type1/public/lm/lmtt8.pfb></apps/software/2024a/software/texlive/20240312-G
+CC-13.3.0/texmf-dist/fonts/type1/public/lm/lmtt9.pfb>
+Output written on REPORT_RL.pdf (9 pages, 1761616 bytes).
+Transcript written on REPORT_RL.log.

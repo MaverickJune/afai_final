@@ -4,8 +4,10 @@ Replaces slime's `--save-interval` schedule (which also forces a full save at ev
 
   * N weights-only checkpoints in HF format (bf16 safetensors, no optimizer state) at log-spaced optimizer
     steps over the WHOLE run: round(T ** (i / (N - 1))) for i = 0..N-1, T = total steps. More saves early.
+    With SFT_LOG_STEPS: at the listed steps instead, plus the final one.
   * ONE full resumable Megatron checkpoint (model + optimizer + scheduler + RNG + data cursor), written
-      - when the Slurm job is close to its time limit (then training stops cleanly; resubmit to resume), or
+      - when the Slurm job is close to its time limit (then training stops cleanly; resubmit to resume),
+      - every SFT_FULL_EVERY steps if set (training continues; limits the loss from a crash), or
       - at the final step.
     After a full save succeeds, older full checkpoints of the run are deleted, so only one exists.
 
@@ -22,9 +24,13 @@ file, so collective saves stay consistent across ranks.
 Environment (forward to Ray with PASS_ENV):
   SFT_CKPT_DIR           run directory for requests, hf_ckpts/, ckpt_log.jsonl, STATUS        (required)
   SFT_N_LOG_CKPTS        number of weights-only checkpoints (default 10)
+  SFT_LOG_STEPS          optional: explicit weights-only checkpoint steps ("1220,1464,..."; the final step is always
+                         added), replacing the log-spaced ones; for a run that continues another run's checkpoint
+  SFT_FULL_EVERY         optional: also write the full checkpoint every N optimizer steps (default 0 = off)
   JOB_END_EPOCH          unix time when the Slurm job is killed (time-based full save off if unset)
   SFT_SAVE_MARGIN_MIN    minutes reserved for the full save + shutdown (default 45)
   SFT_STOP_AFTER_STEP    stop after this optimizer step (with a save, see SFT_STOP_SAVE)
+  SFT_FINAL_FULL         1 (default): full + HF checkpoint at the last step; 0: HF only (host-OOM guard, SFT -> GRPO)
   SFT_STOP_SAVE          what the stop step writes: full (default, resumable Megatron ckpt), hf (weights only,
                          no resume point beyond the previous full ckpt; avoids the host-OOM of full+HF), both
 """
@@ -98,11 +104,14 @@ def _current_rollout_id(output_dir) -> int:
 class _Schedule:
     def __init__(self):
         self.n_log = int(os.environ.get("SFT_N_LOG_CKPTS", "10"))
+        self.explicit_steps = [int(s) for s in os.environ.get("SFT_LOG_STEPS", "").replace(",", " ").split()]
+        self.full_every = int(os.environ.get("SFT_FULL_EVERY") or 0)
         self.job_end = float(os.environ["JOB_END_EPOCH"]) if os.environ.get("JOB_END_EPOCH") else None
         self.margin = 60 * float(os.environ.get("SFT_SAVE_MARGIN_MIN", "45"))
         self.stop_after = int(os.environ["SFT_STOP_AFTER_STEP"]) if os.environ.get("SFT_STOP_AFTER_STEP") else None
         self.stop_save = os.environ.get("SFT_STOP_SAVE", "full")  # what the SFT_STOP_AFTER_STEP step writes
         assert self.stop_save in ("full", "hf", "both"), self.stop_save
+        self.final_full = os.environ.get("SFT_FINAL_FULL", "1") != "0"   # full checkpoint at the last step as well
         self.log_steps = None
         self.last_time = time.time()
         self.max_step_time = 0.0
@@ -116,9 +125,14 @@ class _Schedule:
 
     def decide(self, args, rollout_id):
         if self.log_steps is None:
-            self.log_steps = log_spaced_steps(args.num_rollout, self.n_log)
+            if self.explicit_steps:
+                self.log_steps = sorted({s for s in self.explicit_steps if 1 <= s <= args.num_rollout}
+                                        | {args.num_rollout})
+            else:
+                self.log_steps = log_spaced_steps(args.num_rollout, self.n_log)
             self._log({"event": "schedule", "total_steps": args.num_rollout, "log_steps": self.log_steps,
-                       "start_rollout_id": args.start_rollout_id, "job_end_epoch": self.job_end})
+                       "full_every": self.full_every, "start_rollout_id": args.start_rollout_id,
+                       "job_end_epoch": self.job_end})
         now = time.time()
         self.max_step_time = max(self.max_step_time, now - self.last_time)
         self.last_time = now
@@ -135,11 +149,14 @@ class _Schedule:
             time_up = True
             if self.stop_save in ("hf", "both"):
                 want_hf = True
-        # The last step saves the HF weights only. Job 30923749 (SFT -> GRPO) was OOM-killed on the host while doing
-        # the full Megatron save and the HF export together at step 976; a full checkpoint is of no use after the
-        # last step anyway. To end a run with a full checkpoint as well, stop one step early (SFT_STOP_AFTER_STEP=975)
-        # and resume with a second job for the final step.
-        want_full = time_up and not last and not (stop_hit and self.stop_save == "hf")
+        # Final step: the full Megatron save and the HF export together OOM-killed job 30923749 (SFT -> GRPO, 16k
+        # responses) on the host at step 976; the GRPO-first run (8k responses) saved both fine. SFT_FINAL_FULL=0 makes
+        # the last step save the HF weights only (then end a run that needs a resume point one step early with
+        # SFT_STOP_AFTER_STEP). Default 1: full + HF at the last step, needed to extend a finished run (GRPO_TOTAL_STEPS).
+        periodic = self.full_every > 0 and step % self.full_every == 0
+        want_full = (last and self.final_full) or (time_up and not last) or periodic
+        if stop_hit and self.stop_save == "hf":
+            want_full = False
         return step, want_hf, want_full, (time_up and not last)
 
 

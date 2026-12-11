@@ -6,7 +6,8 @@ trainable; settings in `experiments/sft_grpo_openr1math_idx3k0/SETTINGS.md`). Ev
 **GRPO checkpoint vs. the SFT model it started from** (`REF = SFT step 976`), i.e. the second stage's own effect.
 The SFT stage is written up in `RESULTS_SFT.md`; the two files use the same analyses and checkpoint steps.
 
-Figures: `experiments/eval/figures/` (Figs. 9–16 are new; Figs. 1–8 are the SFT stage).
+Figures: `experiments/eval/figures/sft_grpo/` (Figs. 9–16; the SFT stage's Figs. 1–8 are in `figures/sft/`, and
+`figures/compare/` puts all four runs on shared axes).
 Numbers: `experiments/sft_grpo_openr1math_idx3k0/train_metrics/` (training curves) and `experiments/eval/results/`
 (checkpoint analyses). Method details: `experiments/eval/PLAN.md`.
 
@@ -329,8 +330,8 @@ Response statistics, SFT step 976 → GRPO step 454:
   scratch purge; `bench_manifest.json` history). The colleague's comparison of the uploads: AIME 2026 content
   unchanged, one HMMT problem/answer changed (≈ 3 points of 33). HMMT differences of that size, including part of
   the pass@16 rise (45.5 → 54.5%), are not interpretable.
-- **Against the colleague's RL-first pipeline** (`teammate/ShuangSong_RESULTS_GRPO_SFT.md` §5; numbers in
-  `results/teammate/bench_summary.csv`): their GRPO → SFT final scores 91.4 / 94.6 / 50.4 / 47.9 / 26.7 / 84.3 / 74.7
+- **Against the colleague's RL-first pipeline** (`RESULTS_GRPO_SFT.md` §5; summaries in
+  `results/grpo_final/`, `results/grpo_sft_final/`): their GRPO → SFT final scores 91.4 / 94.6 / 50.4 / 47.9 / 26.7 / 84.3 / 74.7
   (MATH-500 / GSM8K / AIME 24 / AIME 26 / HMMT / MMLU / MMLU-Pro) vs. this pipeline's step-454 model 91.5 / 95.4 /
   52.9 / 51.2 / 27.7 / 82.9 / 71.6: equal within the intervals on math, and both close to SFT alone. The pipeline that
   ends with SFT keeps the letter format on MMLU (no-answer 0.6 / 3.2%) where this one does not (2.2 / 6.5%). Their
@@ -344,7 +345,7 @@ Response statistics, SFT step 976 → GRPO step 454:
 
 ## 6b. The two GRPO stages side by side (this run vs. the colleague's GRPO from base)
 
-Colleague's numbers from `teammate/ShuangSong_RESULTS_GRPO_SFT.md` (GRPO from base, 976 steps, 8,192-token cap, vs.
+Colleague's numbers from `RESULTS_GRPO_SFT.md` (GRPO from base, 976 steps, 8,192-token cap, vs.
 the base model); this run at step 454 vs. the SFT model. Steps differ where noted.
 
 | | SFT → GRPO (this run, step 454) | GRPO from base (colleague, step 976) |

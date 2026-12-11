@@ -12,7 +12,7 @@
 \usepackage{enumitem}
 \usepackage{xcolor}
 \usepackage[colorlinks=true,linkcolor=blue!50!black,urlcolor=blue!50!black]{hyperref}
-\graphicspath{{../figures/}}
+\graphicspath{{../figures/sft_grpo/}{../figures/}}
 \setlist{nosep,leftmargin=*}
 \setlength{\parindent}{0pt}
 \setlength{\parskip}{4pt}
@@ -241,7 +241,7 @@ MMLU          & 66.1 & 84.2 & 82.9 & 78.9 & 84.3 \\
 MMLU-Pro      & 53.0 & 74.3 & 71.6 & 58.2 & 74.7 \\
 \bottomrule
 \end{tabular}\\[2pt]
-{\small Colleague's columns transcribed from their results write-up (\texttt{experiments/eval/teammate/}); same protocol and grader.}
+{\small Colleague's columns from their benchmark summaries (\texttt{results/grpo\_final}, \texttt{results/grpo\_sft\_final}; write-up \texttt{RESULTS\_GRPO\_SFT.md}); same protocol and grader.}
 \end{center}
 
 %-------------------------------------------------------------------------------
@@ -442,9 +442,9 @@ Accuracy gain of the stage & +12 pts in-distribution, $\le$+5 on benchmarks & +7
 \texttt{experiments/sft\_grpo\_openr1math\_idx3k0/train\_metrics/} & Per-step training metrics (CSV) and window/checkpoint tables \\
 \texttt{experiments/eval/RESULTS\_RL.md} & Longer results write-up (this report's source) \\
 \texttt{experiments/eval/RESULTS\_SFT.md}, \texttt{report\_sft/} & The SFT stage \\
-\texttt{experiments/eval/figures/} & Figs.\ 9--16 (this stage), Figs.\ 1--8 (SFT stage) \\
+\texttt{experiments/eval/figures/sft\_grpo/} & Figs.\ 9--16 of this report (\texttt{figures/sft/}: the SFT stage's Figs.\ 1--8; \texttt{figures/compare/}: all runs on shared axes) \\
 \texttt{experiments/eval/results/\{param\_diff,probe,specialization\}/sft\_grpo*} & Numbers behind every figure and table \\
-\texttt{experiments/eval/teammate/}, \texttt{results/teammate/} & Colleague's RL-first write-ups and their benchmark numbers used in Fig.~16 and Sec.~4 \\
+\texttt{experiments/eval/RESULTS\_GRPO\_SFT.md}, \texttt{results/\{grpo,grpo\_sft\}*}, \texttt{figures/\{grpo,grpo\_sft,compare\}/} & Colleague's RL-first pipeline: write-up, numbers and figures (used in Fig.~16 and Sec.~4) \\
 \bottomrule
 \end{tabularx}}
 
