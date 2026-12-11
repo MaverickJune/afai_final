@@ -1,9 +1,10 @@
 """Paper figures with all four runs on shared axes, as separate (a)/(b) panels for a LaTeX subfigure environment.
 
   fig1_routing_{a,b}.png   expert-choice (routing) change vs. step; (a) base -> SFT -> GRPO, (b) base -> GRPO -> SFT
-  fig2_experts_{a,b}.png   per-expert weight change at the final step, all 6,144 experts ranked; same split
-  fig3_affinity_a.png      math affinity vs. expert update size, one scatter panel per run (binned means on top)
-  fig3_affinity_b.png      the binned means of all runs on one axis
+  fig2_depth_{a,b}.png     weight change by depth and module (experts / attention / router) at the final step; same split
+  figA1_kl_{a,b}.png       appendix: KL to the stage's starting model on the three probe texts vs. step
+  figA2_experts_{a,b}.png  appendix: Gini of update energy over experts and share in the top-10% math experts vs. step
+  figS_experts_ranked_{a,b}.png, fig3_affinity_{a,b}.png: per-expert figures; need specialization_<run>_experts.csv.gz
 
 Inputs: experiments/eval/results/probe/<run>/routing.csv (all runs) and the per-expert tables
 specialization_<run>_experts.csv.gz, looked up in experiments/eval/raw/<run>/ and experiments/eval/results/specialization/.
@@ -161,9 +162,9 @@ def fig_experts_ranked(res, out):
         ax.legend(fontsize=8, loc="lower left")
         ax.text(0.99, 0.97, "dotted: median expert of the stage", transform=ax.transAxes, ha="right", va="top",
                 fontsize=8, color=MUTED)
-        fig.savefig(out / f"fig2_experts_{tag}.png")
+        fig.savefig(out / f"figS_experts_ranked_{tag}.png")
         plt.close(fig)
-        print(f"fig2_experts_{tag} written")
+        print(f"figS_experts_ranked_{tag} written")
 
 
 # ------------------------------------------------------------------------- figure 2: math affinity vs. update size
@@ -243,11 +244,147 @@ def fig_affinity_binned(runs, out):
     plt.close(fig)
     print("fig3_affinity_b written")
 
+# ------------------------------------------------------------- figure 2: weight change by depth and module (final step)
+MODULE_GROUPS = [("experts", lambda m: m.str.startswith("experts"), "-", "o"),
+                 ("attention (q,k,v,o)", lambda m: m.isin(["q_proj", "k_proj", "v_proj", "o_proj"]), "--", "s"),
+                 ("router", lambda m: m == "router", ":", "^")]
+
+
+def wrel(d):
+    """numel-weighted RMS of the per-module relative change (one number for a group of modules)."""
+    return float(np.sqrt((d["rel"] ** 2 * d["numel"]).sum() / d["numel"].sum()))
+
+
+def param_table(res, run):
+    p = res / f"param_diff/{run}/param_diff_modules.csv"
+    if not p.exists():
+        return None
+    d = pd.read_csv(p)
+    d["step"] = d["ckpt"].map(step_of)
+    return d
+
+
+def fig_depth(res, out):
+    lo, hi = np.inf, 0
+    panels = []
+    for tag, title, stages in PIPELINES:
+        rows = []
+        for run, label, c in stages:
+            d = param_table(res, run)
+            if d is None:
+                print(f"fig2_depth_{tag}: no param_diff for {run}")
+                continue
+            d = d[(d["step"] == d["step"].max()) & (d["layer"] >= 0)]
+            step = int(d["step"].iloc[0])
+            for gname, sel, ls, mk in MODULE_GROUPS:
+                y = d[sel(d["module"])].groupby("layer").apply(wrel) * 100
+                rows.append((label.split(" (")[0] + f", step {step}", gname, c, ls, mk, y))
+                lo, hi = min(lo, y.min()), max(hi, y.max())
+                print(f"fig2_depth_{tag}: {run} {gname}: mean over layers {y.mean():.3g}%, "
+                      f"layers 0-11 {y.loc[:11].mean():.3g}%, layers 36-47 {y.loc[36:].mean():.3g}%")
+        panels.append((tag, title, rows))
+    for tag, title, rows in panels:
+        if not rows:
+            continue
+        fig, ax = plt.subplots(figsize=(6.4, 3.9))
+        for label, gname, c, ls, mk, y in rows:
+            ax.plot(y.index, y.values, ls, marker=mk, ms=3, lw=1.7, color=c, label=f"{label}: {gname}")
+        ax.set_yscale("log")
+        ax.set_ylim(lo * 0.7, hi * 1.6)
+        ax.set_xlim(-1, 48)
+        ax.set_xlabel("layer")
+        ax.set_ylabel("relative weight change ‖ΔW‖/‖W‖, % (log scale)")
+        ax.set_title(f"Weight change by depth and module: {title}")
+        ax.legend(fontsize=7.5, ncol=2, loc="upper center", bbox_to_anchor=(0.5, -0.17))
+        fig.savefig(out / f"fig2_depth_{tag}.png")
+        plt.close(fig)
+        print(f"fig2_depth_{tag} written")
+
+
+# ------------------------------------------------------------------------ appendix figure A1: output drift (KL)
+KL_PROBES = [("openr1_heldout", "held-out math", "-", "o"), ("math500", "MATH-500", "--", "s"),
+             ("general", "general text", ":", "^")]
+
+
+def fig_kl(res, out):
+    lo, hi = np.inf, 0
+    panels = []
+    for tag, title, stages in PIPELINES:
+        rows = []
+        for run, label, c in stages:
+            p = res / f"probe/{run}/kl.csv"
+            if not p.exists():
+                print(f"figA1_kl_{tag}: no kl.csv for {run}")
+                continue
+            d = pd.read_csv(p)
+            d["step"] = d["ckpt"].map(step_of)
+            for probe, pname, ls, mk in KL_PROBES:
+                y = d[d["probe"] == probe].groupby("step")["kl_ref_ckpt_token_mean"].mean().sort_index()
+                rows.append((label, pname, c, ls, mk, y))
+                lo, hi = min(lo, y[y > 0].min()), max(hi, y.max())
+        panels.append((tag, title, rows))
+    for tag, title, rows in panels:
+        if not rows:
+            continue
+        fig, ax = plt.subplots(figsize=(6.4, 3.9))
+        for label, pname, c, ls, mk, y in rows:
+            ax.plot(y.index, y.values, ls, marker=mk, ms=3.5, lw=1.7, color=c, label=f"{label}, {pname}")
+        ax.set_yscale("log")
+        ax.set_ylim(lo * 0.7, hi * 1.6)
+        log_x(ax)
+        ax.set_ylabel("KL(starting model ‖ checkpoint), nats/token (log)")
+        ax.set_title(f"Output drift on probe text: {title}")
+        ax.legend(fontsize=7.5, ncol=2, loc="upper center", bbox_to_anchor=(0.5, -0.17))
+        fig.savefig(out / f"figA1_kl_{tag}.png")
+        plt.close(fig)
+        print(f"figA1_kl_{tag} written")
+
+
+# ----------------------------------------------------- appendix figure A2: expert concentration of the updates
+def fig_expert_stats(res, out):
+    for tag, title, stages in PIPELINES:
+        fig, axes = plt.subplots(1, 2, figsize=(10.5, 3.6))
+        any_run = False
+        for run, label, c in stages:
+            p = res / f"specialization/specialization_{run}.csv"
+            if not p.exists():
+                print(f"figA2_experts_{tag}: no specialization csv for {run}")
+                continue
+            d = pd.read_csv(p)
+            d["step"] = d["ckpt"].map(step_of)
+            g = d.groupby("step")[["gini", "top10_share", "spearman"]].mean()
+            g = g[g.index >= 5]   # earlier steps: updates of ~1e-7 per weight, pure noise
+            axes[0].plot(g.index, g["gini"], "-", marker="o", ms=4, lw=1.8, color=c, label=label)
+            axes[1].plot(g.index, 100 * g["top10_share"], "-", marker="o", ms=4, lw=1.8, color=c, label=label)
+            any_run = True
+            print(f"figA2_experts_{tag}: {run} final: gini {g['gini'].iloc[-1]:.3f}, top10 {100 * g['top10_share'].iloc[-1]:.1f}%, "
+                  f"spearman {g['spearman'].iloc[-1]:+.2f}")
+        if not any_run:
+            plt.close(fig)
+            continue
+        axes[0].set_ylabel("Gini of update energy over the 128 experts")
+        axes[0].set_title("Inequality across experts")
+        axes[0].set_ylim(0, None)
+        axes[1].axhline(10, color=MUTED, ls="--", lw=1)
+        axes[1].text(5, 10.1, "no preference (10%)", fontsize=8, color=MUTED, va="bottom")
+        axes[1].set_ylabel("update energy in the top-10% math experts, %")
+        axes[1].set_title("Share going to math-specialised experts")
+        for ax in axes:
+            log_x(ax)
+            ax.legend(fontsize=8)
+        fig.suptitle(f"Expert concentration of the updates: {title}", fontweight="bold", fontsize=11, y=1.02)
+        fig.savefig(out / f"figA2_experts_{tag}.png")
+        plt.close(fig)
+        print(f"figA2_experts_{tag} written")
+
 
 def main():
     res, out = Path(sys.argv[1]), Path(sys.argv[2])
     out.mkdir(parents=True, exist_ok=True)
     fig_routing(res, out)
+    fig_depth(res, out)
+    fig_kl(res, out)
+    fig_expert_stats(res, out)
     fig_experts_ranked(res, out)
     runs = load_affinity(res)
     fig_affinity_scatter(runs, out)
