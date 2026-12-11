@@ -98,7 +98,10 @@ def fig_routing(res, out):
                     ymax = max(ymax, y.max())
     for tag, title, stages in PIPELINES:
         fig, ax = plt.subplots(figsize=(6.4, 3.9))
-        floor = 0.0   # step-1 value of the GRPO stage: no LR warm-up, so its first (1e-7) update already flips near-ties
+        # Detection limit of the measure, the same for every stage: two models that differ by a 1e-7 update (GRPO step 1,
+        # no warm-up) already disagree on ~2.3-2.5% of expert choices on math text (near-tied router scores). One
+        # common band for both panels.
+        floor = 2.5
         for run, label, c in stages:
             for probe, pname, ls, mk in PROBES:
                 y = routing_curve(res, run, probe)
@@ -106,11 +109,9 @@ def fig_routing(res, out):
                     print(f"fig1_routing_{tag}: no routing data for {run}")
                     continue
                 ax.plot(y.index, y.values, ls, marker=mk, ms=3.5, lw=1.8, color=c, label=f"{label}, {pname}")
-                if run in ("sft_grpo", "grpo") and probe == "openr1_heldout":
-                    floor = y.iloc[0]
         if floor > 0:
             ax.axhspan(0, floor, color="#f0efec", zorder=0)
-            ax.text(1300, floor * 0.12, f"near-tie noise floor (~{floor:.1f}% on math)", fontsize=8, color=MUTED,
+            ax.text(1300, floor * 0.12, f"noise floor of the measure (~{floor:.1f}% on math, ~1.3% on general text)", fontsize=8, color=MUTED,
                     ha="right", va="bottom")
         log_x(ax)
         ax.set_ylim(0, ymax * 1.08)
