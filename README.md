@@ -3,8 +3,9 @@
 CPSC 4880/5880 final project (Shuang Song, Wonjun Bang). We post-train **Qwen3-30B-A3B-Base** on
 OpenR1-Math-220k with SFT and with GRPO, and analyse how each changes the model's weights, experts and routing.
 
-**State (Dec 2026):** all four stages are done and analysed, 976 steps each: SFT and GRPO from the base model, and both
-orderings of the two (GRPO → SFT; SFT → GRPO, whose last saved checkpoint is step 454). Write-ups:
+**State (Dec 2026):** all four stages are trained and analysed: SFT and GRPO from the base model, and both
+orderings of the two. Each stage is one epoch of 976 steps; the SFT → GRPO run's last saved checkpoint is step 454.
+Write-ups:
 
 | Stage | Who | Results | Report |
 |---|---|---|---|
@@ -14,8 +15,26 @@ orderings of the two (GRPO → SFT; SFT → GRPO, whose last saved checkpoint is
 
 Numbers: `experiments/eval/results/` (benchmark summaries per model in `base/`, `sft_final/`, `sft_grpo_final/`,
 `grpo_final/`, `grpo_sft_final/`; analysis CSVs in `param_diff/`, `probe/`, `specialization/` per run).
-Figures: `experiments/eval/figures/<run>/` (`sft`, `sft_grpo`, `grpo`, `grpo_sft`), all runs on shared axes in `figures/compare/`.
+Figures: `experiments/eval/figures/<run>/` (`sft`, `sft_grpo`, `grpo`, `grpo_sft`), all runs on shared axes in `figures/compare/`,
+report figures in (a)/(b) pipeline layout in `figures/paper/`.
 Training settings and logs: `experiments/<run>/` (`SETTINGS.md`, resolved arguments, `run_meta/`, compressed job logs).
+
+## Setup at a glance
+
+| | SFT (base → SFT, GRPO → SFT) | GRPO (base → GRPO, SFT → GRPO) |
+|---|---|---|
+| Model | Qwen3-30B-A3B-Base (48 layers, 128 experts, top-8), router trained | same |
+| Data | OpenR1-Math-220k `default/train`, rows `iloc[1::3]` (31,244 solutions) | rows `iloc[0::3]` (31,245 prompts); `iloc[2::3]` held out as probe text |
+| Steps / batch | 976 steps = 1 epoch, 32 sequences per step | 976 steps, 32 prompts × 8 samples per step |
+| Optimiser | AdamW, LR 1e-5 cosine to 1e-6, 5 % warm-up | AdamW, LR 1e-6 constant |
+| Objective | next-token loss on the solution | GRPO, binary answer-match reward, no KL term |
+| Sampling | — | temperature 1.0; response cap 8k tokens (from base), 16k (from SFT) |
+| Parallelism | 1 node × 8 GPUs: TP 4 + sequence parallel, EP 8, DP 2 | same, rollouts via SGLang on the same GPUs |
+| Wall time | ≈ 4 h on 8× H200 or B200 | 37 h (8k cap) / 86 h (16k cap) on 8× B200 |
+
+Analysis (1 GPU or CPU per job): weight change per layer, module and expert; KL and routing drift of every log-spaced
+checkpoint against the stage's starting model on fixed probe texts; expert math affinity versus update size; seven
+benchmarks (MATH-500, GSM8K, AIME24/26, HMMT Feb 26, MMLU, MMLU-Pro). Full settings per run: `experiments/<run>/SETTINGS.md`.
 
 ## Layout
 
@@ -53,6 +72,8 @@ sbatch jobs/plot_results.sbatch                         # figures: one folder pe
 # SFT -> GRPO stage only: training curves (figs 9-12) and SFT-vs-GRPO figures (13-16), CPU
 python jobs/lib/eval/plot_grpo_train.py experiments/sft_grpo_openr1math_idx3k0/train_metrics/train_metrics.csv experiments/eval/figures/sft_grpo
 python jobs/lib/eval/plot_grpo_results.py experiments/eval/results experiments/eval/figures/sft_grpo
+# report figures (routing change, weight change by depth, per-expert update vs math affinity, KL, concentration), CPU
+python jobs/lib/eval/plot_paper_figs.py experiments/eval/results experiments/eval/figures/paper
 ```
 
 Each step should wait for the one before it (e.g. `sbatch --dependency=afterok:<jobid> ...`).
